@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GP Scanner">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex, nofollow">
+<title>GP Expo Scanner</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f1f5f9; --mut:#94a3b8; --ok:#22c55e; --acc:#f59e0b; --bad:#ef4444; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom)); }
+  h1 { font-size:18px; margin:14px 0 4px; }
+  .mut { color:var(--mut); font-size:13px; }
+  .hide { display:none !important; }
+  input, select { width:100%; padding:13px; font-size:16px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); }
+  label { display:block; margin:14px 0 6px; font-size:14px; color:var(--mut); }
+  button { font:inherit; border:0; border-radius:12px; cursor:pointer; }
+  .btn { width:100%; padding:15px; font-size:17px; font-weight:600; background:var(--acc); color:#111; margin-top:14px; }
+  .btn:disabled { opacity:.35; }
+  .bar { display:flex; justify-content:space-between; align-items:center; background:var(--card); border-radius:12px; padding:10px 12px; margin-top:10px; font-size:14px; }
+  .bar b { font-size:18px; }
+  .expo { font-weight:600; color:var(--acc); }
+  .link { background:none; color:var(--mut); text-decoration:underline; padding:4px; font-size:13px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .shot { position:relative; aspect-ratio:4/3; background:var(--card); border:2px dashed var(--line); border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:14px; overflow:hidden; padding:6px; }
+  .shot.req { border-color:var(--acc); }
+  .shot.done { border:2px solid var(--ok); }
+  .shot img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .shot .lbl { position:relative; z-index:1; background:rgba(15,23,42,.75); padding:3px 8px; border-radius:6px; }
+  .shot .big { font-size:28px; position:relative; z-index:1; }
+  .shot input { position:absolute; inset:0; opacity:0; width:100%; height:100%; z-index:2; }
+  .shot .x { position:absolute; top:4px; right:4px; z-index:3; background:rgba(0,0,0,.65); color:#fff; width:30px; height:30px; border-radius:15px; font-size:16px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { padding:9px 14px; background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:20px; font-size:14px; }
+  .chip.on { background:var(--acc); color:#111; border-color:var(--acc); }
+  .foot { position:fixed; left:0; right:0; bottom:0; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, var(--bg) 30%); }
+  .foot .btn { margin:0; }
+  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--ok); color:#06240f; padding:10px 18px; border-radius:20px; font-weight:600; z-index:9; transition:opacity .3s; }
+  .err { color:var(--bad); font-size:14px; margin-top:8px; }
+  details { margin-top:16px; background:var(--card); border-radius:12px; padding:10px 12px; }
+  summary { font-size:14px; color:var(--mut); }
+  .q { font-size:13px; padding:6px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; }
+</style>
+</head>
+<body>
+
+<!-- Screen 1: first-time login -->
+<section id="sLogin" class="hide">
+  <h1>GP Expo Scanner</h1>
+  <div class="mut">One-time setup on this phone.</div>
+  <label>Your name</label>
+  <input id="inName" autocomplete="name" placeholder="e.g. Hema">
+  <label>Team PIN</label>
+  <input id="inPin" inputmode="numeric" placeholder="6-digit PIN from Ganapathy">
+  <div id="loginErr" class="err"></div>
+  <button class="btn" id="btnLogin">Continue</button>
+</section>
+
+<!-- Screen 2: choose expo -->
+<section id="sExpo" class="hide">
+  <h1>Which expo today?</h1>
+  <label>Expo</label>
+  <select id="selExpo"></select>
+  <label>Or add a new expo</label>
+  <input id="inNewExpo" placeholder="e.g. IMTEX 2027 - Chennai">
+  <div id="expoErr" class="err"></div>
+  <button class="btn" id="btnExpo">Start scanning</button>
+  <button class="link" id="btnLogout" style="margin-top:14px">Change name / PIN</button>
+</section>
+
+<!-- Screen 3: scan -->
+<section id="sScan" class="hide">
+  <div class="bar">
+    <div><div class="mut">Expo</div><div class="expo" id="curExpo"></div></div>
+    <button class="link" id="btnChangeExpo">Change</button>
+  </div>
+  <div class="bar">
+    <div>Today: <b id="cntToday">0</b> stalls</div>
+    <div id="syncState" class="mut">All synced</div>
+  </div>
+
+  <div class="grid">
+    <div class="shot req" data-k="front"><span class="big">🪪</span><span class="lbl">Card front *</span><input type="file" accept="image/*" capture="environment"></div>
+    <div class="shot" data-k="back"><span class="big">🔄</span><span class="lbl">Card back</span><input type="file" accept="image/*" capture="environment"></div>
+    <div class="shot req" data-k="stall1"><span class="big">🏬</span><span class="lbl">Stall photo 1 *</span><input type="file" accept="image/*" capture="environment"></div>
+    <div class="shot req" data-k="stall2"><span class="big">🏬</span><span class="lbl">Stall photo 2 *</span><input type="file" accept="image/*" capture="environment"></div>
+    <div class="shot" data-k="stall3"><span class="big">➕</span><span class="lbl">Stall photo 3</span><input type="file" accept="image/*" capture="environment"></div>
+    <div class="shot" data-k="stall4"><span class="big">➕</span><span class="lbl">Stall photo 4</span><input type="file" accept="image/*" capture="environment"></div>
+  </div>
+
+  <label>Stall type (optional)</label>
+  <div class="chips" id="chipsType">
+    <button class="chip" data-v="Shell scheme">Shell scheme</button>
+    <button class="chip" data-v="Custom built">Custom built</button>
+    <button class="chip" data-v="Not sure">Not sure</button>
+  </div>
+  <label>Stall no. / remarks (optional)</label>
+  <div style="display:flex; gap:8px">
+    <input id="inStallNo" placeholder="Stall no." style="flex:1">
+    <input id="inRemarks" placeholder="Remarks" style="flex:2">
+  </div>
+
+  <details id="queueBox">
+    <summary>Upload queue (<span id="qCount">0</span>)</summary>
+    <div id="qList"></div>
+    <button class="link" id="btnRetry">Retry now</button>
+  </details>
+
+  <div class="foot"><button class="btn" id="btnSave" disabled>Save &amp; next stall</button></div>
+</section>
+
+<div id="toast" class="toast hide"></div>
+
+<script>
+/* ============ Storage (IndexedDB queue + small settings) ============ */
+const DB_NAME = 'gpExpoScanner', STORE = 'queue';
+let dbP = null;
+function db() {
+  if (!dbP) dbP = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'scanId' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbP;
+}
+async function qAll() { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(STORE).objectStore(STORE).getAll(); t.onsuccess = () => res(t.result || []); t.onerror = () => rej(t.error); }); }
+async function qPut(rec) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(rec); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function qDel(id) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(id); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+
+// Memory fallback if IndexedDB is blocked (rare, e.g. some private browsing modes)
+let memQ = null;
+async function safe(fn, fallback) { try { return await fn(); } catch (e) { if (!memQ) { memQ = new Map(); warnNoStore(); } return fallback(); } }
+const Q = {
+  all: () => safe(qAll, () => [...memQ.values()]),
+  put: r => safe(() => qPut(r), () => memQ.set(r.scanId, r)),
+  del: id => safe(() => qDel(id), () => memQ.delete(id)),
+};
+function warnNoStore() { toast('Offline saving not available here — keep this page open until synced', true); }
+
+const LS = {
+  get(k) { try { return localStorage.getItem('gp_' + k); } catch (e) { return LS._m[k] || null; } },
+  set(k, v) { try { localStorage.setItem('gp_' + k, v); } catch (e) { LS._m[k] = v; } },
+  del(k) { try { localStorage.removeItem('gp_' + k); } catch (e) { delete LS._m[k]; } },
+  _m: {}
+};
+
+/* ============ Server calls ============ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxouHPy9OFjWN-GnfIuXZtl35JMLWnJY3zNGpoFtp6yA8q8EDY-ZiOFxzUNogPKp7VD4A/exec';
+// Sends requests without any Google login, so phones with several Google accounts work.
+async function call(fn, ...args) {
+  const r = await fetch(API_URL, {
+    method: 'POST', body: JSON.stringify({ fn, args }),
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    credentials: 'omit', redirect: 'follow'
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Server error');
+  return j.result;
+}
+
+/* ============ UI helpers ============ */
+const $ = id => document.getElementById(id);
+function show(id) { ['sLogin', 'sExpo', 'sScan'].forEach(s => $(s).classList.toggle('hide', s !== id)); window.scrollTo(0, 0); }
+let toastT;
+function toast(msg, bad) {
+  const t = $('toast'); t.textContent = msg; t.style.background = bad ? 'var(--bad)' : 'var(--ok)'; t.style.color = bad ? '#fff' : '#06240f';
+  t.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hide'), bad ? 4000 : 1600);
+}
+function todayKey() { const d = new Date(); return 'cnt_' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function bumpToday() { const k = todayKey(); const n = (+LS.get(k) || 0) + 1; LS.set(k, n); $('cntToday').textContent = n; }
+
+/* ============ Image compression ============ */
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    img.onerror = () => rej(new Error('Could not open photo'));
+    img.src = url;
+  });
+}
+async function compress(file, maxSide, quality) {
+  const img = await loadImg(file);
+  let w = img.naturalWidth, h = img.naturalHeight;
+  const s = Math.min(1, maxSide / Math.max(w, h));
+  w = Math.round(w * s); h = Math.round(h * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', quality);
+}
+
+/* ============ State ============ */
+let PIN = LS.get('pin'), NAME = LS.get('name'), EXPO = LS.get('expo');
+let shots = {};          // k -> dataUrl
+let stallType = '';
+
+/* ============ Login ============ */
+$('btnLogin').onclick = async () => {
+  const name = $('inName').value.trim(), pin = $('inPin').value.trim();
+  $('loginErr').textContent = '';
+  if (!name || !pin) { $('loginErr').textContent = 'Enter your name and the PIN.'; return; }
+  $('btnLogin').disabled = true; $('btnLogin').textContent = 'Checking…';
+  try {
+    const r = await call('apiInit', pin);
+    PIN = pin; NAME = name; LS.set('pin', pin); LS.set('name', name);
+    fillExpos(r.expos); show('sExpo');
+  } catch (e) {
+    $('loginErr').textContent = String(e.message || e).includes('WRONG_PIN') ? 'Wrong PIN.' : String(e.message || e).includes('LOCKED') ? 'Too many wrong PINs. Try again in 15 minutes.' : 'No connection. Try again when you have signal.';
+  }
+  $('btnLogin').disabled = false; $('btnLogin').textContent = 'Continue';
+};
+$('btnLogout').onclick = () => { LS.del('pin'); LS.del('name'); PIN = NAME = null; $('inName').value = ''; $('inPin').value = ''; show('sLogin'); };
+
+/* ============ Expo ============ */
+function fillExpos(list) {
+  const sel = $('selExpo'); sel.innerHTML = '';
+  const opts = list.length ? list : [];
+  if (EXPO && !opts.includes(EXPO)) opts.unshift(EXPO);
+  opts.forEach(e => { const o = document.createElement('option'); o.value = o.textContent = e; sel.appendChild(o); });
+  if (!opts.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '— add a new expo below —'; sel.appendChild(o); }
+  if (EXPO) sel.value = EXPO;
+}
+$('btnExpo').onclick = async () => {
+  $('expoErr').textContent = '';
+  const neu = $('inNewExpo').value.trim();
+  let expo = $('selExpo').value;
+  if (neu) {
+    $('btnExpo').disabled = true;
+    try { await call('apiAddExpo', PIN, neu); expo = neu; $('inNewExpo').value = ''; }
+    catch (e) { $('expoErr').textContent = 'Could not add expo (no signal?). Pick from the list or try again.'; $('btnExpo').disabled = false; return; }
+    $('btnExpo').disabled = false;
+  }
+  if (!expo) { $('expoErr').textContent = 'Choose or add an expo.'; return; }
+  EXPO = expo; LS.set('expo', expo); startScan();
+};
+$('btnChangeExpo').onclick = async () => {
+  show('sExpo');
+  try { const r = await call('apiInit', PIN); fillExpos(r.expos); } catch (e) { fillExpos([]); }
+};
+
+/* ============ Scan screen ============ */
+function startScan() {
+  $('curExpo').textContent = EXPO;
+  $('cntToday').textContent = +LS.get(todayKey()) || 0;
+  show('sScan'); refreshQueue(); pump();
+}
+
+document.querySelectorAll('.shot').forEach(box => {
+  const k = box.dataset.k, inp = box.querySelector('input');
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; inp.value = '';
+    if (!f) return;
+    box.classList.add('done');
+    try {
+      const isCard = k === 'front' || k === 'back';
+      shots[k] = await compress(f, isCard ? 2000 : 1400, isCard ? 0.88 : 0.75);
+      let img = box.querySelector('img');
+      if (!img) { img = document.createElement('img'); box.insertBefore(img, box.firstChild); }
+      img.src = shots[k];
+      if (!box.querySelector('.x')) {
+        const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕';
+        x.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); clearShot(box); };
+        box.appendChild(x);
+      }
+    } catch (e) { box.classList.remove('done'); toast('Photo failed, take it again', true); }
+    updateSave();
+  };
+});
+function clearShot(box) {
+  delete shots[box.dataset.k]; box.classList.remove('done');
+  const img = box.querySelector('img'); if (img) img.remove();
+  const x = box.querySelector('.x'); if (x) x.remove();
+  updateSave();
+}
+function updateSave() {
+  const ok = shots.front && shots.stall1 && shots.stall2;
+  $('btnSave').disabled = !ok;
+  $('btnSave').textContent = ok ? 'Save & next stall' :
+    'Need: ' + [!shots.front && 'card front', !(shots.stall1 && shots.stall2) && '2 stall photos'].filter(Boolean).join(' + ');
+}
+document.querySelectorAll('#chipsType .chip').forEach(c => c.onclick = () => {
+  const on = !c.classList.contains('on');
+  document.querySelectorAll('#chipsType .chip').forEach(x => x.classList.remove('on'));
+  if (on) c.classList.add('on'); stallType = on ? c.dataset.v : '';
+});
+
+$('btnSave').onclick = async () => {
+  if ($('btnSave').disabled) return;
+  const rec = {
+    scanId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+    expo: EXPO, by: NAME, stallNo: $('inStallNo').value.trim(), stallType,
+    remarks: $('inRemarks').value.trim(), scannedAt: new Date().toISOString(),
+    shots: { ...shots }, uploaded: {}, tries: 0, lastError: ''
+  };
+  await Q.put(rec);
+  // Reset form instantly for the next stall
+  document.querySelectorAll('.shot').forEach(clearShot);
+  document.querySelectorAll('#chipsType .chip').forEach(x => x.classList.remove('on'));
+  stallType = ''; $('inStallNo').value = ''; $('inRemarks').value = '';
+  bumpToday(); toast('Saved ✓ Next stall'); refreshQueue(); pump();
+};
+
+/* ============ Upload worker ============ */
+let pumping = false, retryT = null;
+async function pump() {
+  if (pumping || !PIN) return;
+  pumping = true; clearTimeout(retryT);
+  try {
+    let list = (await Q.all()).sort((a, b) => a.scanId < b.scanId ? -1 : 1);
+    for (const rec of list) {
+      try {
+        setSync('Uploading…');
+        for (const k of Object.keys(rec.shots)) {
+          if (rec.uploaded[k]) continue;
+          const r = await call('apiUploadPhoto', PIN, rec.scanId, rec.expo, k, rec.shots[k]);
+          rec.uploaded[k] = r.id; await Q.put(rec);
+        }
+        await call('apiFinalize', PIN, {
+          scanId: rec.scanId, expo: rec.expo, by: rec.by, stallNo: rec.stallNo, stallType: rec.stallType,
+          remarks: rec.remarks, scannedAt: rec.scannedAt, photos: rec.uploaded
+        });
+        await Q.del(rec.scanId);
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        if (msg.includes('WRONG_PIN')) { setSync('PIN changed — log in again'); toast('Team PIN changed. Saved scans are kept; log in again.', true); LS.del('pin'); PIN = null; pumping = false; show('sLogin'); return; }
+        rec.tries++; rec.lastError = msg.slice(0, 120); await Q.put(rec);
+        break; // probably offline: stop and retry later
+      }
+      refreshQueue();
+    }
+  } finally {
+    pumping = false; refreshQueue();
+    const left = (await Q.all()).length;
+    if (left) retryT = setTimeout(pump, 20000);
+  }
+}
+window.addEventListener('online', pump);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pump(); });
+$('btnRetry').onclick = () => pump();
+
+function setSync(t) { $('syncState').textContent = t; }
+async function refreshQueue() {
+  const list = await Q.all();
+  $('qCount').textContent = list.length;
+  setSync(list.length ? list.length + ' waiting to upload' + (pumping ? '…' : ' (no signal?)') : 'All synced ✓');
+  $('syncState').style.color = list.length ? 'var(--acc)' : 'var(--ok)';
+  $('qList').innerHTML = list.map(r =>
+    '<div class="q"><span>' + new Date(r.scannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' +
+    Object.keys(r.uploaded).length + '/' + Object.keys(r.shots).length + ' photos</span><span class="mut">' +
+    (r.lastError ? 'retrying' : 'waiting') + '</span></div>').join('');
+}
+window.addEventListener('beforeunload', e => { if (+$('qCount').textContent > 0 && memQ) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ============ Boot ============ */
+(async function boot() {
+  updateSave();
+  if (!PIN || !NAME) { show('sLogin'); return; }
+  if (EXPO) { startScan(); try { await call('apiInit', PIN); } catch (e) { if (String(e.message || e).includes('WRONG_PIN')) { LS.del('pin'); PIN = null; show('sLogin'); } } return; }
+  try { const r = await call('apiInit', PIN); fillExpos(r.expos); show('sExpo'); }
+  catch (e) { fillExpos([]); show('sExpo'); }
+})();
+</script>
+</body>
+</html>
