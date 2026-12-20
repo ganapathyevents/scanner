@@ -43,6 +43,8 @@
   .err { color:var(--bad); font-size:14px; margin-top:8px; }
   details { margin-top:16px; background:var(--card); border-radius:12px; padding:10px 12px; }
   summary { font-size:14px; color:var(--mut); }
+  .warn { position:fixed; left:0; right:0; top:0; z-index:8; background:var(--bad); color:#fff; padding:calc(8px + env(safe-area-inset-top)) 14px 8px; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .wbtn { background:#fff; color:var(--bad); padding:6px 10px; font-size:13px; font-weight:700; border-radius:8px; white-space:nowrap; }
   .q { font-size:13px; padding:6px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; }
 </style>
 </head>
@@ -113,6 +115,7 @@
   <div class="foot"><button class="btn" id="btnSave" disabled>Save &amp; next stall</button></div>
 </section>
 
+<div id="warn" class="warn hide"><span id="warnText"></span><button id="btnBackup" class="wbtn">Save backup to Photos</button></div>
 <div id="toast" class="toast hide"></div>
 
 <script>
@@ -307,31 +310,50 @@ $('btnSave').onclick = async () => {
 };
 
 /* ============ Upload worker ============ */
+// Card photos go first so the contact reaches the sheet in seconds; stall photos follow.
+// Photos upload 3 at a time. Nothing is deleted from the phone until the server confirms.
 let pumping = false, retryT = null;
+const PARALLEL = 3;
+async function uploadKeys(rec, keys) {
+  let i = 0;
+  async function worker() {
+    while (i < keys.length) {
+      const k = keys[i++];
+      if (rec.uploaded[k]) continue;
+      const r = await call('apiUploadPhoto', PIN, rec.scanId, rec.expo, k, rec.shots[k]);
+      rec.uploaded[k] = r.id; await Q.put(rec);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, keys.length) }, worker));
+}
 async function pump() {
   if (pumping || !PIN) return;
   pumping = true; clearTimeout(retryT);
   try {
-    let list = (await Q.all()).sort((a, b) => a.scanId < b.scanId ? -1 : 1);
+    const list = (await Q.all()).sort((a, b) => a.scanId < b.scanId ? -1 : 1);
     for (const rec of list) {
       try {
         setSync('Uploading…');
-        for (const k of Object.keys(rec.shots)) {
-          if (rec.uploaded[k]) continue;
-          const r = await call('apiUploadPhoto', PIN, rec.scanId, rec.expo, k, rec.shots[k]);
-          rec.uploaded[k] = r.id; await Q.put(rec);
+        const cardKeys = ['front', 'back'].filter(k => rec.shots[k]);
+        const stallKeys = Object.keys(rec.shots).filter(k => k.startsWith('stall'));
+        // Step 1: card photos, then create the row and start reading the card
+        await uploadKeys(rec, cardKeys);
+        if (!rec.finalized) {
+          await call('apiFinalize', PIN, {
+            scanId: rec.scanId, expo: rec.expo, by: rec.by, stallNo: rec.stallNo, stallType: rec.stallType,
+            remarks: rec.remarks, scannedAt: rec.scannedAt, photos: rec.uploaded
+          });
+          rec.finalized = true; await Q.put(rec);
+          call('apiReadRow', PIN, rec.scanId).catch(() => {});
         }
-        await call('apiFinalize', PIN, {
-          scanId: rec.scanId, expo: rec.expo, by: rec.by, stallNo: rec.stallNo, stallType: rec.stallType,
-          remarks: rec.remarks, scannedAt: rec.scannedAt, photos: rec.uploaded
-        });
+        // Step 2: stall photos, then link them to the row
+        await uploadKeys(rec, stallKeys);
+        await call('apiAttachPhotos', PIN, rec.scanId, rec.uploaded);
         await Q.del(rec.scanId);
-        // Ask the server to read the card in the background; don't wait for it.
-        call('apiReadRow', PIN, rec.scanId).catch(() => {});
       } catch (e) {
         const msg = String(e && e.message || e);
         if (msg.includes('WRONG_PIN')) { setSync('PIN changed — log in again'); toast('Team PIN changed. Saved scans are kept; log in again.', true); LS.del('pin'); PIN = null; pumping = false; show('sLogin'); return; }
-        rec.tries++; rec.lastError = msg.slice(0, 120); await Q.put(rec);
+        rec.tries = (rec.tries || 0) + 1; rec.lastError = msg.slice(0, 120); await Q.put(rec);
         break; // probably offline: stop and retry later
       }
       refreshQueue();
@@ -339,9 +361,26 @@ async function pump() {
   } finally {
     pumping = false; refreshQueue();
     const left = (await Q.all()).length;
-    if (left) retryT = setTimeout(pump, 20000);
+    if (left) retryT = setTimeout(pump, 15000);
   }
 }
+
+/* ============ Backup to Photos (iPhone share sheet) ============ */
+function dataUrlToFile(d, name) {
+  const b = atob(d.split(',')[1]); const a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return new File([a], name, { type: 'image/jpeg' });
+}
+$('btnBackup').onclick = async () => {
+  const list = await Q.all();
+  const files = [];
+  list.forEach(r => Object.keys(r.shots).forEach(k => files.push(dataUrlToFile(r.shots[k], r.scanId + '_' + k + '.jpg'))));
+  if (!files.length) return;
+  try {
+    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'GP Expo backup' }); }
+    else toast('Backup not supported in this browser — keep the page open until synced', true);
+  } catch (e) { /* user cancelled */ }
+};
 window.addEventListener('online', pump);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pump(); });
 $('btnRetry').onclick = () => pump();
@@ -352,16 +391,19 @@ async function refreshQueue() {
   $('qCount').textContent = list.length;
   setSync(list.length ? list.length + ' waiting to upload' + (pumping ? '…' : ' (no signal?)') : 'All synced ✓');
   $('syncState').style.color = list.length ? 'var(--acc)' : 'var(--ok)';
+  $('warn').classList.toggle('hide', !list.length);
+  $('warnText').textContent = list.length ? "Don't close — " + list.length + ' stall' + (list.length > 1 ? 's' : '') + ' waiting' : '';
   $('qList').innerHTML = list.map(r =>
     '<div class="q"><span>' + new Date(r.scannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' +
     Object.keys(r.uploaded).length + '/' + Object.keys(r.shots).length + ' photos</span><span class="mut">' +
     (r.lastError ? 'retrying' : 'waiting') + '</span></div>').join('');
 }
-window.addEventListener('beforeunload', e => { if (+$('qCount').textContent > 0 && memQ) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (+$('qCount').textContent > 0) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ============ Boot ============ */
 (async function boot() {
   updateSave();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   if (!PIN || !NAME) { show('sLogin'); return; }
   if (EXPO) { startScan(); try { await call('apiInit', PIN); } catch (e) { if (String(e.message || e).includes('WRONG_PIN')) { LS.del('pin'); PIN = null; show('sLogin'); } } return; }
   try { const r = await call('apiInit', PIN); fillExpos(r.expos); show('sExpo'); }
