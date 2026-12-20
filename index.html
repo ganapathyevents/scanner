@@ -326,6 +326,8 @@ async function pump() {
           remarks: rec.remarks, scannedAt: rec.scannedAt, photos: rec.uploaded
         });
         await Q.del(rec.scanId);
+        // Ask the server to read the card in the background; don't wait for it.
+        call('apiReadRow', PIN, rec.scanId).catch(() => {});
       } catch (e) {
         const msg = String(e && e.message || e);
         if (msg.includes('WRONG_PIN')) { setSync('PIN changed — log in again'); toast('Team PIN changed. Saved scans are kept; log in again.', true); LS.del('pin'); PIN = null; pumping = false; show('sLogin'); return; }
