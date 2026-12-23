@@ -324,6 +324,7 @@ const STAGES = {new:'New', contacted:'Contacted', interested:'Interested', meeti
 let crm = {filter:'active', q:''};
 async function clientsView(){
   if (sub.clients === 'cold') return coldView();
+  if (sub.clients === 'coldcall') return coldCallView();
   loading('Clients');
   const [list, ov] = await Promise.all([rpc('crm_list', {p_filter:crm.filter, p_search:crm.q, p_owner:null}), rpc('crm_owner_overview')]);
   let h = `<div class="btns"><button class="btn gold" id="cold">📞 Cold calls</button></div>
@@ -381,13 +382,19 @@ async function coldView(){
   const d = await rpc('cold_owner_summary');
   let h = `<div class="btns"><button class="btn ghost" id="back">‹ Clients</button><label class="btn gold" style="text-align:center">⬆ Upload Excel / CSV<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label></div>
   <div class="card"><h3>Today</h3>${d.callers.map(c => `<div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="mut">${c.calls} calls • ${c.connected} connected • ${dur(c.talk_s / 60)} talk • ${c.left_today} left • ${c.last_call ? 'last ' + fTime(c.last_call) : 'no calls yet'}</div></div><span class="pill ok">🔥 ${c.interested}</span></div>`).join('') || '<div class="empty">No one is calling today yet.</div>'}</div>
-  <div class="card"><h3>Lists</h3>${d.batches.map(b => `<div class="row" data-b="${b.id}" style="display:block"><div style="display:flex;gap:8px"><b class="grow">${esc(b.name)}</b><span class="pill">${b.active ? `${b.daily_quota}/day → ${esc(b.caller || '—')}` : 'Paused'}</span></div>
+  <div class="btns"><button class="btn" id="mycb">📅 My call-backs</button></div>
+  <div class="card"><h3>Lists</h3><p class="mut sm">Tap a list to call its numbers yourself or change its settings.</p>${d.batches.map(b => `<div class="row" data-b="${b.id}" style="display:block"><div style="display:flex;gap:8px"><b class="grow">${esc(b.name)}</b><span class="pill">${b.active ? `${b.daily_quota}/day → ${esc(b.caller || '—')}` : 'Paused'}</span></div>
     <div class="bar"><i style="width:${Math.round(b.called * 100 / Math.max(b.total, 1))}%"></i></div>
     <div class="mut">Called ${b.called}/${b.total} • 🔥 ${b.interested} • ${b.not_interested} not interested • ${b.unreachable} unreachable/wrong • ${b.queued} waiting${b.skipped_count ? ` • ${b.skipped_count} skipped` : ''}</div></div>`).join('') || '<div class="empty">No lists yet.</div>'}</div>`;
   shell('Cold calls', 'Upload lists and track every call', h);
   $('#back').onclick = () => { sub.clients = ''; render(); };
   $('#file').onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
-  document.querySelectorAll('[data-b]').forEach(r => r.onclick = () => batchEdit(d.batches.find(b => b.id === r.dataset.b)));
+  $('#mycb').onclick = () => { sub.clients = 'coldcall'; coldPick = {batch:null, name:'My call-backs', mine:true, q:''}; render(); };
+  document.querySelectorAll('[data-b]').forEach(r => r.onclick = () => { const b = d.batches.find(x => x.id === r.dataset.b);
+    sheet(`<h2>${esc(b.name)}</h2><div class="btns"><button class="btn gold" id="cn">📞 Call numbers myself</button></div><div class="btns"><button class="btn ghost" id="st">Settings (caller, per day, pause)</button></div>`, (el, close) => {
+      el.querySelector('#cn').onclick = () => { close(); sub.clients = 'coldcall'; coldPick = {batch:b.id, name:b.name, mine:false, q:''}; render(); };
+      el.querySelector('#st').onclick = () => { close(); batchEdit(b); };
+    }); });
 }
 function batchEdit(b){
   sheet(`<h2>${esc(b.name)}</h2><label class="l">Caller</label><div class="chips" id="bc">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), b.assigned_to)}</div>
@@ -452,6 +459,56 @@ async function importFile(f){
     };
   });
 }
+
+// ---------------- OWNER CALLING ----------------
+let coldPick = {batch:null, name:'', mine:false, q:''};
+const OUT_OK = [['interested','🔥 Interested'],['callback','📅 Call back'],['not_interested','👎 Not interested'],['wrong_number','❌ Wrong number']];
+const OUT_MISS = [['no_answer','No answer'],['busy','Busy'],['switched_off','Switched off']];
+async function coldCallView(){
+  loading('Cold calls');
+  const leads = await rpc('cold_batch_leads', {p_batch:coldPick.batch, p_search:coldPick.q, p_mine:coldPick.mine});
+  shell(coldPick.name, leads.length + (leads.length === 200 ? '+' : '') + ' numbers', `<div class="btns"><button class="btn ghost" id="back">‹ Cold calls</button></div>
+  <input class="f" id="cq" placeholder="Search company, person, area or number" value="${esc(coldPick.q)}">
+  ${leads.map(l => `<div class="card"><h3>${esc(l.company || l.person || l.phone)}<span class="r pill ${l.outcome === 'callback' ? 'warn' : ''}">${l.outcome === 'callback' ? '📅 ' + fD(l.next_try_on) : l.attempts ? 'Tried ' + l.attempts + '/3' : l.status === 'open' ? 'With ' + esc(l.caller || '—') : 'Not sent yet'}</span></h3>
+    <div>${esc([l.person, l.designation].filter(Boolean).join(' • '))}</div><div class="mut">${esc([l.area, l.industry].filter(Boolean).join(' • '))}</div>
+    ${l.last_note ? `<div class="sm mut">Last: ${esc(l.last_note)}</div>` : ''}
+    <div class="btns"><a class="btn gold" style="text-align:center;text-decoration:none" href="tel:${esc(String(l.phone).replace(/[^0-9+]/g, ''))}" data-dial="${l.id}">📞 ${esc(l.phone)}</a><button class="btn ghost" data-res="${l.id}">Result</button></div></div>`).join('') || '<div class="card empty">No numbers here.</div>'}`);
+  $('#back').onclick = () => { sub.clients = 'cold'; render(); };
+  let t; $('#cq').oninput = e => { clearTimeout(t); t = setTimeout(() => { coldPick.q = e.target.value; render(); }, 500); };
+  document.querySelectorAll('[data-dial]').forEach(a => a.onclick = () => store.set('dialed', {id:a.dataset.dial, at:Date.now()}));
+  document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => coldResult(leads.find(l => l.id === b.dataset.res)));
+  coldCallView.leads = leads;
+}
+function coldResult(l){
+  if (!l) return;
+  store.del('dialed');
+  let out = '', service = 'other';
+  const d = new Date(Date.now() + 864e5); d.setHours(11, 0, 0, 0);
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  sheet(`<h2>${esc(l.company || l.phone)}</h2><p class="mut">How did the call go?</p>
+    <div class="chips" id="o1">${chips(OUT_OK, '')}</div><div class="chips" id="o2">${chips(OUT_MISS, '')}</div>
+    <div id="more" hidden><div id="sv" hidden><label class="l">Service</label><div class="chips" id="svc">${chips([['stall','Stall'],['event','Event'],['btl','BTL'],['advertising','Advertising'],['branding','Branding'],['other','Other']], 'other')}</div></div>
+    <div id="when" hidden><label class="l">Follow-up date & time</label><input class="f" id="cb" type="datetime-local" value="${local}"></div>
+    <textarea class="f" id="nt" placeholder="What did they say?"></textarea></div>
+    <div class="err" id="ce"></div><div class="btns"><button class="btn ghost" id="cx">Later</button><button class="btn" id="cs">Save</button></div>`, (el, close) => {
+    const pick = v => { out = v; el.querySelectorAll('#o1 .chip,#o2 .chip').forEach(c => c.classList.toggle('on', c.dataset.v === v));
+      el.querySelector('#more').hidden = ['no_answer','busy','switched_off'].includes(v); el.querySelector('#sv').hidden = v !== 'interested'; el.querySelector('#when').hidden = !['interested','callback'].includes(v); };
+    el.querySelectorAll('#o1 .chip,#o2 .chip').forEach(c => c.onclick = () => pick(c.dataset.v));
+    bindChips(el, '#svc', v => service = v);
+    el.querySelector('#cx').onclick = close;
+    el.querySelector('#cs').onclick = async () => { const E = el.querySelector('#ce'); E.textContent = '';
+      if (!out) return E.textContent = 'Pick a result';
+      try { const needWhen = ['interested','callback'].includes(out);
+        const r = await rpc('cold_owner_log', {p_id:l.id, p_outcome:out, p_note:el.querySelector('#nt').value, p_callback_at:needWhen ? new Date(el.querySelector('#cb').value).toISOString() : null, p_service:service});
+        close(); toast(out === 'interested' ? '🔥 Added to your clients' : 'Saved'); render(); } catch (e) { E.textContent = e.message; } };
+  });
+}
+// Back from the phone call → ask for the result
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || sub.clients !== 'coldcall' || tab !== 'clients') return;
+  const dl = store.get('dialed'); if (!dl || Date.now() - dl.at < 3000 || Date.now() - dl.at > 3 * 3600e3) return;
+  coldResult((coldCallView.leads || []).find(l => l.id === dl.id));
+});
 
 // ---------------- TEAM ----------------
 async function teamView(){
