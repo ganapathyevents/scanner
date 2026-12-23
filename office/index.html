@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GP Office">
+<meta name="theme-color" content="#151515">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>GP Office</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#151515;--mut:#6b7280;--line:#e5e7eb;--gold:#ff914d;--ok:#1e8e5a;--warn:#d9822b;--bad:#c8372d;--brand:#151515;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1a1a1a;--ink:#f2f2f2;--mut:#9ca3af;--line:#2a2a2a;--ok:#3dd68c;--warn:#ffb04d;--bad:#ff6b5e}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 12px;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:20px;margin:0;flex:1}
+header.top small{display:block;font-size:12px;opacity:.7;font-weight:400}
+header.top button{background:none;border:0;color:var(--gold);font-weight:700;padding:8px}
+main{padding:8px 12px calc(env(safe-area-inset-bottom) + 90px);max-width:820px;margin:0 auto}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;background:none;border:0;padding:8px 0 6px;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button b{font-size:20px;line-height:1}
+nav.tabs button.on{color:var(--ink);font-weight:700}
+nav.tabs button.on b{background:#ff914d55;border-radius:14px;padding:2px 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.card h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:8px}
+.card h3 .r{margin-left:auto}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.grow{flex:1}
+.mut{color:var(--mut);font-size:13px}
+.sm{font-size:12px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:#8881;white-space:nowrap}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.pill.ok{background:#1e8e5a22}.pill.bad{background:#c8372d22}.pill.warn{background:#d9822b22}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
+.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--mut)}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:600;min-height:44px}
+.btn.gold{background:var(--gold);color:#151515}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn.link{background:none;color:var(--gold);padding:6px 8px;min-height:0}
+.btn.danger{background:none;color:var(--bad);border:1px solid var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btns .btn{flex:1}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 13px;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+@media (prefers-color-scheme:dark){.chip.on,.btn{background:#f2f2f2;color:#111}.btn.gold{background:var(--gold)}.btn.ghost,.btn.link,.btn.danger{background:none}.btn.ghost{color:var(--ink)}}
+input.f,textarea.f,select.f{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:4px 0}
+label.l{font-size:13px;color:var(--mut);display:block;margin-top:8px}
+.err{color:var(--bad);font-size:14px;margin:6px 0}
+.empty{color:var(--mut);font-size:14px;padding:6px 0}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--gold)}
+.sheet{position:fixed;inset:0;z-index:50;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet h2{margin:0 0 10px;font-size:18px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:#151515;color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
+img.ph{max-width:100%;border-radius:10px;margin:6px 0}
+#map{height:340px;border-radius:12px;margin-top:8px}
+.login{max-width:380px;margin:12vh auto;padding:20px}
+.login img{width:72px;border-radius:16px}
+.loading{padding:30px;text-align:center;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Loading…</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+<script>
+{
+const API = 'https://lbylwmufxdxinqhnmbbo.supabase.co', KEY = 'sb_publishable_xtUQ92uVXz0MzJvVPf1Ukw_vTl6LrRT', DOMAIN = 'staff.ganapathyevents.in', BUCKET = 'office-photos';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
+const num = n => { n = +n || 0; return Number.isInteger(n) ? String(n) : n.toFixed(1); };
+const hrs = n => (+n ? num(n) + ' h' : '0 h');
+const TZ = 'Asia/Kolkata';
+const fTime = s => s ? new Date(s).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', timeZone:TZ}) : '—';
+const fDT = s => s ? new Date(s).toLocaleString('en-IN', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit', timeZone:TZ}) : '—';
+const fD = s => s ? new Date(String(s).length <= 10 ? s + 'T00:00:00+05:30' : s).toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short', timeZone:TZ}) : '—';
+const today = () => new Date().toLocaleDateString('en-CA', {timeZone:TZ});
+const dur = m => { m = Math.round(+m || 0); return m >= 60 ? Math.floor(m/60) + 'h ' + (m%60) + 'm' : m + 'm'; };
+const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); };
+const store = { get(k){ try { return JSON.parse(localStorage.getItem('gpo_' + k)); } catch { return null; } }, set(k, v){ try { localStorage.setItem('gpo_' + k, JSON.stringify(v)); } catch {} }, del(k){ try { localStorage.removeItem('gpo_' + k); } catch {} } };
+
+// ---------------- Supabase ----------------
+let S = store.get('session');
+async function auth(path, body){
+  const r = await fetch(API + '/auth/v1/' + path, {method:'POST', headers:{apikey:KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || 'Wrong username or password');
+  S = {at:j.access_token, rt:j.refresh_token, exp:Date.now() + (j.expires_in || 3600) * 1000, uid:j.user?.id};
+  store.set('session', S);
+}
+async function token(){
+  if (!S) throw new Error('LOGIN');
+  if (Date.now() > S.exp - 60000) {
+    try { await auth('token?grant_type=refresh_token', {refresh_token:S.rt}); }
+    catch { logout(); throw new Error('LOGIN'); }
+  }
+  return S.at;
+}
+async function req(path, opt = {}){
+  const t = await token();
+  const r = await fetch(API + path, {...opt, headers:{apikey:KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json', ...(opt.headers || {})}});
+  const txt = await r.text();
+  if (!r.ok) { let m = txt; try { const j = JSON.parse(txt); m = j.message || j.msg || j.error || txt; } catch {} if (r.status === 401) { logout(); throw new Error('LOGIN'); } throw new Error(m); }
+  return txt ? JSON.parse(txt) : null;
+}
+const rpc = (fn, args = {}) => req('/rest/v1/rpc/' + fn, {method:'POST', body:JSON.stringify(args)});
+const sel = q => req('/rest/v1/' + q);
+const ins = (t, row) => req('/rest/v1/' + t, {method:'POST', headers:{Prefer:'return=representation'}, body:JSON.stringify(row)});
+const upd = (q, patch) => req('/rest/v1/' + q, {method:'PATCH', headers:{Prefer:'return=representation'}, body:JSON.stringify(patch)});
+const photoCache = {};
+async function photo(path){
+  if (photoCache[path]) return photoCache[path];
+  const t = await token();
+  const r = await fetch(API + '/storage/v1/object/authenticated/' + BUCKET + '/' + path.split('/').map(encodeURIComponent).join('/'), {headers:{apikey:KEY, Authorization:'Bearer ' + t}});
+  if (!r.ok) throw new Error('Photo not available');
+  return photoCache[path] = URL.createObjectURL(await r.blob());
+}
+function logout(){ S = null; store.del('session'); }
+let EMPS = [];
+async function emps(){ if (!EMPS.length) EMPS = await sel('employees?select=id,full_name,username,active,role,has_company_phone,monthly_salary,bound_device_model,home_set_at,codename&role=eq.employee&order=full_name'); return EMPS; }
+const ename = id => (EMPS.find(e => e.id === id) || {}).full_name || '—';
+
+// ---------------- UI shell ----------------
+const TABS = [['home','⌂','Home'],['money','₹','Money'],['clients','☎','Clients'],['team','☺','Team'],['more','☰','More']];
+let tab = (location.hash || '').slice(1).split('-')[0] || 'home';
+if (!TABS.some(t => t[0] === tab)) tab = 'home';
+let sub = {};
+function shell(title, subtitle, body, actions = ''){
+  $('#app').innerHTML = `<header class="top"><h1>${esc(title)}${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</h1>${actions}<button id="rf" aria-label="Refresh">↻</button></header>
+  <main id="main">${body}</main>
+  <nav class="tabs">${TABS.map(t => `<button data-tab="${t[0]}" class="${t[0] === tab ? 'on' : ''}"><b>${t[1]}</b>${t[2]}</button>`).join('')}</nav>`;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; location.hash = tab; render(); });
+  $('#rf').onclick = () => { EMPS = []; render(); };
+}
+function loading(title){ shell(title, '', '<div class="loading">Loading…</div>'); }
+function sheet(html, onMount){
+  const d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div>${html}</div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d); onMount && onMount(d, () => d.remove()); return d;
+}
+function chips(list, val){ return list.map(([k, l]) => `<button class="chip ${k === val ? 'on' : ''}" data-v="${esc(k)}">${esc(l)}</button>`).join(''); }
+function bindChips(root, sel_, cb){ root.querySelectorAll(sel_ + ' .chip').forEach(c => c.onclick = () => { root.querySelectorAll(sel_ + ' .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); cb(c.dataset.v); }); }
+function photoLinks(paths, label){ return (paths || []).map((p, i) => `<button class="btn link sm" data-photo="${esc(p)}">View ${esc(label)} ${paths.length > 1 ? i + 1 : ''}</button>`).join(''); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-photo]'); if (!b) return;
+  e.preventDefault();
+  const s = sheet('<div class="loading">Loading photo…</div>');
+  try { const u = await photo(b.dataset.photo); s.firstChild.innerHTML = `<img class="ph" src="${u}" alt="Photo"><div class="btns"><button class="btn ghost" id="cl">Close</button></div>`; s.querySelector('#cl').onclick = () => s.remove(); }
+  catch (er) { s.firstChild.innerHTML = `<p class="err">${esc(er.message)}</p>`; }
+});
+const err = e => `<div class="card err">${esc(e.message || e)}</div>`;
+
+async function render(){
+  if (!S) return loginView();
+  try {
+    await emps();
+    ({home:homeView, money:moneyView, clients:clientsView, team:teamView, more:moreView})[tab]();
+  } catch (e) {
+    if (e.message === 'LOGIN') return loginView();
+    shell('GP Office', '', err(e));
+  }
+}
+
+// ---------------- Login ----------------
+function loginView(){
+  $('#app').innerHTML = `<div class="login"><img src="icon.png" alt=""><h1>GP Office</h1><p class="mut">Owner login — same username and password as the app.</p>
+  <form id="lf"><input class="f" id="u" autocomplete="username" placeholder="Username" autocapitalize="none" value="${esc(store.get('user') || '')}">
+  <input class="f" id="p" type="password" autocomplete="current-password" placeholder="Password">
+  <div id="le" class="err"></div><button class="btn" style="width:100%">Log in</button></form>
+  <p class="mut sm">Tip: in Safari tap Share → Add to Home Screen to use it like an app.</p></div>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); $('#le').textContent = '';
+    const u = $('#u').value.trim().toLowerCase();
+    try {
+      await auth('token?grant_type=password', {email:u + '@' + DOMAIN, password:$('#p').value});
+      store.set('user', u);
+      const me = await sel('employees?select=role&auth_user_id=eq.' + S.uid);
+      if (!me[0] || me[0].role !== 'owner') { logout(); throw new Error('This web version is for the owner only. Staff use the Android app.'); }
+      render();
+    } catch (er) { $('#le').textContent = er.message; }
+  };
+}
+
+// ---------------- HOME ----------------
+async function homeView(){
+  loading('Ganapathy Productions');
+  const [d, x, m, cold] = await Promise.all([rpc('owner_today'), rpc('owner_extras').catch(() => ({})), rpc('money_owner').catch(() => null), rpc('cold_owner_summary').catch(() => null)]);
+  const team = d.team || [];
+  const status = t => t.on_leave ? ['On leave', 'warn'] : t.check_out ? ['Out ' + fTime(t.check_out), ''] : t.check_in ? [(t.late ? 'Late • ' : 'In • ') + fTime(t.check_in), t.late ? 'warn' : 'ok'] : ['Not in', 'bad'];
+  const waiting = m ? m.requests.length + m.to_review.length : 0, ot = m ? m.overtime.length : 0;
+  let h = `<div class="card"><div class="stats">
+    <div class="stat"><b>${team.filter(t => t.check_in && !t.check_out).length}/${team.length}</b><span>In office</span></div>
+    <div class="stat"><b class="${d.tasks_overdue ? 'bad' : ''}">${d.tasks_overdue}</b><span>Overdue tasks</span></div>
+    <div class="stat"><b>${d.tasks_to_review}</b><span>To review</span></div>
+    <div class="stat"><b class="${waiting ? 'warn' : ''}">${waiting}</b><span>Money waiting</span></div>
+    <div class="stat"><b class="${ot ? 'warn' : ''}">${ot}</b><span>Overtime</span></div></div></div>`;
+  if (waiting || ot) h += `<div class="card"><h3>Waiting for you</h3><div class="btns">${waiting ? `<button class="btn gold" data-go="money-approvals">${waiting} money approvals</button>` : ''}${ot ? `<button class="btn gold" data-go="money-overtime">${ot} overtime reports</button>` : ''}</div></div>`;
+  h += `<div class="card"><h3>Team today</h3>${team.map(t => { const [s, c] = status(t); return `<div class="row"><div class="grow"><b>${esc(t.name)}</b><div class="mut">${t.open_tasks} open tasks${t.overdue ? ` • <span class="bad">${t.overdue} overdue</span>` : ''}${t.outside ? ` • <span class="warn">checked in ${t.distance_m} m away</span>` : ''}${t.reason ? ' • ' + esc(t.reason) : ''}</div>${t.check_in_photo ? photoLinks([t.check_in_photo], 'check-in photo') : ''}</div><span class="pill ${c}">${esc(s)}</span></div>`; }).join('') || '<div class="empty">No staff.</div>'}</div>`;
+  if (cold && cold.callers.length) h += `<div class="card"><h3>Cold calls today</h3>${cold.callers.map(c => `<div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="mut">${c.calls} calls • ${c.connected} connected • ${dur(c.talk_s / 60)} talk • ${c.left_today} left</div></div><span class="pill ok">🔥 ${c.interested}</span></div>`).join('')}</div>`;
+  const leaves = d.pending_leaves || [], delays = d.pending_delays || [], props = d.proposed_tasks || [];
+  if (leaves.length) h += `<div class="card"><h3>Leave requests</h3>${leaves.map(l => `<div class="row"><div class="grow"><b>${esc(l.name)}</b><div class="mut">${esc(l.type || '')} • ${fD(l.from)} → ${fD(l.to)} (${num(l.days)} d) • ${esc(l.reason || '')}</div></div><button class="btn link" data-leave="${l.id}" data-ok="1">Approve</button><button class="btn link bad" data-leave="${l.id}" data-ok="0">Reject</button></div>`).join('')}</div>`;
+  if (delays.length) h += `<div class="card"><h3>Deadline extension requests</h3>${delays.map(l => `<div class="row"><div class="grow"><b>${esc(l.task || 'Task')}</b><div class="mut">${esc(l.name || '')} • ${esc(l.reason || '')}${l.requested ? ' • wants ' + fDT(l.requested) : ''}</div></div><button class="btn link" data-delay="${l.id}" data-ok="1" data-dl="${esc(l.requested || '')}">Extend</button><button class="btn link bad" data-delay="${l.id}" data-ok="0">No</button></div>`).join('')}</div>`;
+  if (props.length) h += `<div class="card"><h3>Tasks proposed by staff</h3>${props.map(p => `<div class="row"><div class="grow"><b>${esc(p.title)}</b><div class="mut">${esc(p.name || '')}</div></div><button class="btn link" data-prop="${p.id}" data-ok="1">Approve</button><button class="btn link bad" data-prop="${p.id}" data-ok="0">Reject</button></div>`).join('')}</div>`;
+  (x.notices || []).forEach(n => { h += `<div class="card warn">${esc(n.text || n.title || JSON.stringify(n))}</div>`; });
+  shell('Ganapathy Productions', fD(d.today) + (d.holiday ? ' • ' + d.holiday : ''), h);
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const [t, s] = b.dataset.go.split('-'); tab = t; sub.money = s; location.hash = t; render(); });
+  document.querySelectorAll('[data-leave]').forEach(b => b.onclick = async () => { try { await rpc('decide_leave', {p_id:b.dataset.leave, p_approve:b.dataset.ok === '1', p_note:''}); toast('Done'); render(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll('[data-delay]').forEach(b => b.onclick = async () => { try { await rpc('decide_delay', {p_id:b.dataset.delay, p_extend:b.dataset.ok === '1', p_new_deadline:b.dataset.dl || null}); toast('Done'); render(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll('[data-prop]').forEach(b => b.onclick = async () => { try { await rpc('decide_proposed_task', {p_task:b.dataset.prop, p_approve:b.dataset.ok === '1', p_note:'', p_deadline:null}); toast('Done'); render(); } catch (e) { toast(e.message); } });
+}
+
+// ---------------- MONEY ----------------
+const kindLabel = k => ({advance:'Money given', expense:'Bill', travel:'Travel', vendor_direct:'Paid by you'})[k] || k;
+async function moneyView(){
+  const s = sub.money || 'approvals';
+  loading('Money');
+  const d = await rpc('money_owner');
+  const nA = d.requests.length + d.to_review.length, nO = d.overtime.length;
+  const head = `<div class="chips" id="msub">${chips([['approvals', 'Approvals' + (nA ? ` (${nA})` : '')], ['overtime', 'Overtime' + (nO ? ` (${nO})` : '')], ['balances', 'Balances'], ['payroll', 'Payroll']], s)}</div>`;
+  let h = '';
+  if (s === 'approvals') {
+    h += `<div class="btns"><button class="btn" id="give">Give money</button><button class="btn ghost" id="vend">I paid a vendor</button></div>`;
+    h += `<div class="card"><h3>Money asked (${d.requests.length})</h3>${d.requests.map(r => `<div class="row"><div class="grow"><b>${esc(r.name)} • ${money(r.amount)}</b><div class="mut">${esc(r.purpose || '')} ${r.event_name ? '• ' + esc(r.event_name) : ''} • ${fDT(r.created_at)}</div></div><button class="btn link" data-give="${r.id}">Given</button><button class="btn link bad" data-rej="${r.id}">Decline</button></div>`).join('') || '<div class="empty">No requests.</div>'}</div>`;
+    h += `<div class="card"><h3>Bills & travel to check (${d.to_review.length})</h3>${d.to_review.map(m => `<div class="row" data-rev="${m.id}"><div class="grow"><b>${esc(m.name)} • ${kindLabel(m.kind)} • ${money(m.amount)}</b><div class="mut">${esc([m.purpose, m.vendor, m.km ? m.km + ' km' : ''].filter(Boolean).join(' • '))}</div></div><span class="pill ${m.check_level === 'suspicious' ? 'bad' : m.check_level === 'check' ? 'warn' : 'ok'}">${m.check_level === 'suspicious' ? '❌ Suspicious' : m.check_level === 'check' ? '⚠️ Check' : '✅ OK'}</span></div>`).join('') || '<div class="empty">Nothing to check 👍</div>'}</div>`;
+  } else if (s === 'overtime') {
+    h += `<p class="mut">From 21 Dec, overtime is paid only when you approve it.</p>`;
+    h += d.overtime.map(r => { const w = r.where || {}, tot = Math.max(w.pings || 0, 1), pct = k => Math.round((w[k] || 0) * 100 / tot) + '%';
+      return `<div class="card"><h3>${esc(r.name)} • ${fD(r.work_date)}<span class="r pill">${hrs(r.claimed_hours)} claimed</span></h3>
+      <div class="mut">App counted ${hrs(r.system_hours)} after normal hours.</div><p>${esc(r.work_done)}</p>${photoLinks(r.proofs, 'proof')}
+      <div class="mut">🏢 Office ${pct('at_office')} • 🏠 Home ${w.home_known ? pct('at_home') : '?'} • 📍 Elsewhere ${pct('elsewhere')} • moved ${num(w.km)} km • ${w.crm_actions || 0} client actions</div>
+      ${(w.silent_min || 0) >= 20 ? `<div class="warn sm">⚠️ No location for ${w.silent_min} min</div>` : ''}${(w.at_home || 0) >= tot / 2 ? '<div class="bad sm">⚠️ Mostly at home during overtime</div>' : ''}
+      <div class="btns"><button class="btn gold" data-otok="${r.id}" data-h="${r.claimed_hours}">Approve all</button><button class="btn ghost" data-otless="${r.id}" data-h="${r.claimed_hours}">Less / reject</button></div></div>`; }).join('') || '<div class="card empty">No overtime reports waiting.</div>';
+  } else if (s === 'balances') {
+    h += `<div class="card"><h3>Money with each person</h3>${d.people.map(p => { const b = p.advances - p.spent; return `<div class="row"><div class="grow"><b>${esc(p.name)}</b><div class="mut">Given ${money(p.advances)} • Bills ${money(p.spent)} • Travel ${money(p.travel)}</div></div><span class="pill ${b > 0 ? 'bad' : 'ok'}">${b > 0 ? money(b) + ' unaccounted' : 'Settled'}</span></div>`; }).join('')}</div>`;
+    h += `<div class="card"><h3>Cost by event</h3>${d.by_event.map(e => `<div class="row"><div class="grow">${esc(e.event)}</div><b>${money(e.total)}</b></div>`).join('') || '<div class="empty">Nothing yet.</div>'}</div>`;
+    h += `<div class="card"><h3>Vendors you paid</h3>${d.vendor_direct.map(m => `<div class="row"><div class="grow">${esc(m.vendor || '—')}<div class="mut">${esc(m.event_name || '')} • ${fD(m.spent_on)}</div></div><b>${money(m.amount)}</b></div>`).join('') || '<div class="empty">Nothing yet.</div>'}</div>`;
+  } else h += await payrollHtml();
+  shell('Money', 'Cycle ' + fD(d.cycle_start) + ' – ' + fD(d.cycle_end), head + h);
+  bindChips(document, '#msub', v => { sub.money = v; render(); });
+  if (s === 'payroll') bindPayroll();
+  const give = (r) => sheet(`<h2>${r ? 'Give to ' + esc(r.name) : 'Give money'}</h2>
+    ${r ? '' : `<label class="l">To</label><div class="chips" id="ge">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), '')}</div>`}
+    <label class="l">Amount ₹</label><input class="f" id="ga" inputmode="numeric" value="${r ? Math.round(r.amount) : ''}">
+    <label class="l">Paid by</label><div class="chips" id="gm">${chips([['cash','Cash'],['gpay','GPay/UPI'],['bank','Bank']], 'gpay')}</div>
+    <input class="f" id="gr" placeholder="UPI / bank reference (optional)">
+    ${r ? '' : '<input class="f" id="gp" placeholder="For what?"><input class="f" id="gv" placeholder="Event / client (optional)">'}
+    <p class="mut sm">This only records it. Pay as usual in GPay/bank.</p><div class="err" id="gerr"></div>
+    <div class="btns"><button class="btn ghost" id="gc">Cancel</button><button class="btn" id="gs">Record</button></div>`, (el, close) => {
+      let emp = r ? r.employee_id : null, meth = 'gpay';
+      if (!r) bindChips(el, '#ge', v => emp = v); bindChips(el, '#gm', v => meth = v);
+      el.querySelector('#gc').onclick = close;
+      el.querySelector('#gs').onclick = async () => { try { if (!emp) throw new Error('Choose the employee');
+        await rpc('money_give_advance', {p_id:r ? r.id : null, p_emp:emp, p_amount:+el.querySelector('#ga').value || 0, p_method:meth, p_ref:el.querySelector('#gr').value, p_purpose:r ? null : el.querySelector('#gp').value, p_event:r ? null : el.querySelector('#gv').value});
+        close(); toast('Recorded'); render(); } catch (e) { el.querySelector('#gerr').textContent = e.message; } };
+    });
+  const reject = (m) => sheet(`<h2>Reject ${money(m.amount)}?</h2><textarea class="f" id="rr" placeholder="Reason (they will see it)"></textarea><div class="err" id="re"></div><div class="btns"><button class="btn ghost" id="rc">Cancel</button><button class="btn" id="rs">Reject</button></div>`, (el, close) => {
+    el.querySelector('#rc').onclick = close;
+    el.querySelector('#rs').onclick = async () => { try { await rpc('money_reject', {p_id:m.id, p_note:el.querySelector('#rr').value}); close(); toast('Rejected'); render(); } catch (e) { el.querySelector('#re').textContent = e.message; } };
+  });
+  $('#give') && ($('#give').onclick = () => give(null));
+  $('#vend') && ($('#vend').onclick = () => sheet(`<h2>I paid a vendor</h2><input class="f" id="vv" placeholder="Vendor"><input class="f" id="va" inputmode="numeric" placeholder="Amount ₹"><input class="f" id="vp" placeholder="For what?"><input class="f" id="ve" placeholder="Event / client"><input class="f" id="vr" placeholder="Reference (optional)"><div class="err" id="vx"></div><div class="btns"><button class="btn ghost" id="vc">Cancel</button><button class="btn" id="vs">Save</button></div>`, (el, close) => {
+    el.querySelector('#vc').onclick = close;
+    el.querySelector('#vs').onclick = async () => { try { if (!(+el.querySelector('#va').value > 0)) throw new Error('Enter the amount');
+      await rpc('money_vendor_direct', {p:{vendor:el.querySelector('#vv').value, amount:el.querySelector('#va').value, purpose:el.querySelector('#vp').value, event_name:el.querySelector('#ve').value, paid_method:'gpay', paid_ref:el.querySelector('#vr').value}}); close(); toast('Saved'); render(); } catch (e) { el.querySelector('#vx').textContent = e.message; } };
+  }));
+  document.querySelectorAll('[data-give]').forEach(b => b.onclick = () => give(d.requests.find(r => r.id === b.dataset.give)));
+  document.querySelectorAll('[data-rej]').forEach(b => b.onclick = () => reject(d.requests.find(r => r.id === b.dataset.rej)));
+  document.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => { const m = d.to_review.find(r => r.id === b.dataset.rev);
+    sheet(`<h2>${esc(m.name)} • ${money(m.amount)}</h2><div>${kindLabel(m.kind)} • ${esc([m.purpose, m.vendor, m.event_name].filter(Boolean).join(' • '))}</div>
+      ${m.spent_on ? `<div class="mut">Spent on ${fD(m.spent_on)}</div>` : ''}${m.kind === 'travel' ? `<div class="mut">${m.km} km</div>` : ''}
+      <h3>Bill check</h3>${(m.check_notes || []).map(n => `<div>${esc(n)}</div>`).join('')}${m.source === 'upi' ? '<div class="mut">📱 Caught from the phone\'s UPI app</div>' : ''}
+      ${photoLinks(m.bills, 'bill')}<label class="l">Approve amount ₹</label><input class="f" id="aa" inputmode="decimal" value="${num(m.amount)}"><input class="f" id="an" placeholder="Note (optional)"><div class="err" id="ae"></div>
+      <div class="btns"><button class="btn danger" id="arj">Reject</button><button class="btn gold" id="aok">Approve</button></div>`, (el, close) => {
+      el.querySelector('#arj').onclick = () => { close(); reject(m); };
+      el.querySelector('#aok').onclick = async () => { try { await rpc('money_approve', {p_id:m.id, p_amount:+el.querySelector('#aa').value || m.amount, p_note:el.querySelector('#an').value}); close(); toast('Approved'); render(); } catch (e) { el.querySelector('#ae').textContent = e.message; } };
+    }); });
+  document.querySelectorAll('[data-otok]').forEach(b => b.onclick = async () => { try { await rpc('ot_decide', {p_id:b.dataset.otok, p_hours:+b.dataset.h, p_note:''}); toast('Approved'); render(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll('[data-otless]').forEach(b => b.onclick = () => sheet(`<h2>Approve less or reject</h2><p class="mut">${hrs(b.dataset.h)} claimed</p><input class="f" id="oh" inputmode="decimal" placeholder="Hours to approve (0 = reject)"><textarea class="f" id="on" placeholder="Reason (they will see it)"></textarea><div class="err" id="oe"></div><div class="btns"><button class="btn ghost" id="oc">Cancel</button><button class="btn" id="os">Save</button></div>`, (el, close) => {
+    el.querySelector('#oc').onclick = close;
+    el.querySelector('#os').onclick = async () => { try { if (el.querySelector('#on').value.trim().length < 3) throw new Error('Give a reason');
+      await rpc('ot_decide', {p_id:b.dataset.otless, p_hours:+el.querySelector('#oh').value || 0, p_note:el.querySelector('#on').value}); close(); toast('Saved'); render(); } catch (e) { el.querySelector('#oe').textContent = e.message; } };
+  }));
+}
+
+// ---------------- PAYROLL ----------------
+let payCycle = null;
+async function payrollHtml(){
+  const d = await rpc('cycle_summary', {p_cycle_start:payCycle});
+  payCycle = d.cycle_start;
+  return `<div class="btns"><button class="btn ghost" id="pprev">‹ Previous</button><button class="btn ghost" id="pnext">Next ›</button></div>
+  <p class="mut">Cycle ${fD(d.cycle_start)} – ${fD(d.cycle_end)} • counted until ${fD(d.counted_until)}</p>` +
+  d.rows.map(r => `<div class="card"><h3>${esc(r.name)}${r.salary ? `<span class="r pill ok">${money(r.net)}</span>` : ''}</h3>
+    <div class="stats"><div class="stat"><b>${num(r.present)}/${num(r.working_days)}</b><span>Present</span></div><div class="stat"><b class="${r.half_days ? 'bad' : ''}">${num(r.late)}</b><span>Late</span></div><div class="stat"><b class="${r.short_half_days ? 'bad' : ''}">${num(r.short)}</b><span>Short</span></div><div class="stat"><b>${num(r.leave_days)}</b><span>Leave</span></div><div class="stat"><b class="${r.lop_days ? 'bad' : ''}">${num(r.lop_days)}</b><span>LOP</span></div></div>
+    ${!r.salary ? '<p class="warn sm">Add the monthly salary in the Android app (Team) to calculate pay.</p>' : `
+    <div class="row"><span class="grow">Salary</span>${money(r.salary)}</div>
+    <div class="row"><span class="grow">Deductions</span>− ${money(r.deduction)}</div>
+    <div class="row"><span class="grow">Overtime (approved ${hrs(r.overduty_hours)})</span>+ ${money(r.overduty_pay)}</div>
+    ${r.on_time_bonus ? `<div class="row"><span class="grow">On-time bonus</span>+ ${money(r.on_time_bonus)}</div>` : ''}
+    ${r.ot_not_paid_hours > 0.05 || r.ot_pending ? `<div class="warn sm">Overtime not paid: ${hrs(r.ot_not_paid_hours)}${r.ot_pending ? ` • ${r.ot_pending} report(s) waiting` : ''}</div>` : ''}
+    ${r.advances ? `<div class="row"><span class="grow">Money given</span>− ${money(r.advances)}</div>` : ''}
+    ${r.expenses_approved ? `<div class="row"><span class="grow">Bills approved</span>+ ${money(r.expenses_approved)}</div>` : ''}
+    ${r.travel_approved ? `<div class="row"><span class="grow">Travel approved</span>+ ${money(r.travel_approved)}</div>` : ''}
+    <div class="row"><b class="grow">Net payable</b><b>${money(r.net)}</b></div>`}</div>`).join('');
+}
+function bindPayroll(){
+  const step = n => { const d = new Date(payCycle + 'T00:00:00'); d.setMonth(d.getMonth() + n); payCycle = d.toLocaleDateString('en-CA'); render(); };
+  $('#pprev').onclick = () => step(-1); $('#pnext').onclick = () => step(1);
+}
+
+// ---------------- CLIENTS ----------------
+const STAGES = {new:'New', contacted:'Contacted', interested:'Interested', meeting:'Meeting', quotation:'Quotation sent', negotiation:'Negotiation', won:'Won', lost:'Lost', future:'Future'};
+let crm = {filter:'active', q:''};
+async function clientsView(){
+  if (sub.clients === 'cold') return coldView();
+  loading('Clients');
+  const [list, ov] = await Promise.all([rpc('crm_list', {p_filter:crm.filter, p_search:crm.q, p_owner:null}), rpc('crm_owner_overview')]);
+  let h = `<div class="btns"><button class="btn gold" id="cold">📞 Cold calls</button></div>
+  <div class="card"><div class="stats"><div class="stat"><b class="${ov.unassigned ? 'warn' : ''}">${ov.unassigned}</b><span>Inbox</span></div><div class="stat"><b class="${ov.overdue ? 'bad' : ''}">${ov.overdue}</b><span>Overdue</span></div><div class="stat"><b>${ov.escalated}</b><span>Escalated</span></div><div class="stat"><b>${ov.neglected}</b><span>Neglected</span></div></div>
+  ${(ov.people || []).map(p => `<div class="row"><span class="grow">${esc(p.name)}</span><span class="mut">${p.clients} clients • ${p.calls_today} calls • ${p.talk_min_today}m${p.overdue ? ` • <span class="bad">${p.overdue} overdue</span>` : ''}</span></div>`).join('')}</div>
+  <input class="f" id="cq" placeholder="Search company, person, area or number" value="${esc(crm.q)}">
+  <div class="chips" id="cf">${chips([['active','Active'],['unassigned','Inbox'],['today','Due today'],['overdue','Overdue'],['escalated','Escalated'],['neglected','Neglected'],['won','Won'],['closed','Lost/Future'],['all','All']], crm.filter)}</div>
+  <div class="card">${(list || []).map(c => `<div class="row" data-cl="${c.id}"><div class="grow"><b>${esc(c.company)}</b><div class="mut">${esc(STAGES[c.stage] || c.stage)} • ${esc(c.owner_name || 'Unassigned')}${c.area ? ' • ' + esc(c.area) : ''}${c.next_followup_at ? ' • follow-up ' + fDT(c.next_followup_at) : ''}</div></div>${c.followup_overdue ? '<span class="pill bad">Overdue</span>' : c.escalated_at ? '<span class="pill warn">Escalated</span>' : ''}</div>`).join('') || '<div class="empty">No clients here.</div>'}</div>`;
+  shell('Clients', 'Leads, follow-ups and your team', h);
+  $('#cold').onclick = () => { sub.clients = 'cold'; render(); };
+  bindChips(document, '#cf', v => { crm.filter = v; render(); });
+  let t; $('#cq').oninput = e => { clearTimeout(t); t = setTimeout(() => { crm.q = e.target.value; render(); }, 500); };
+  document.querySelectorAll('[data-cl]').forEach(r => r.onclick = () => clientDetail(r.dataset.cl));
+}
+async function clientDetail(id){
+  const s = sheet('<div class="loading">Loading…</div>');
+  try {
+    const c = await rpc('crm_get', {p_client:id});
+    const pv = c.private || {};
+    s.firstChild.innerHTML = `<h2>${esc(c.company)}</h2><div class="mut">${esc(STAGES[c.stage] || c.stage)} • ${esc(c.client_type || '')} • ${esc(c.service || '')} • ${esc(c.area || '')}</div>
+    <div class="row"><span class="grow">Main</span><b>${esc(c.owner_name || 'Unassigned')}</b><button class="btn link" id="as">Assign</button></div>
+    <div class="row"><span class="grow">Backup</span><b>${esc(c.backup_name || '—')}</b><button class="btn link" id="bk">Set</button></div>
+    ${c.next_followup_at ? `<div class="row"><span class="grow">Next follow-up</span>${fDT(c.next_followup_at)}</div>` : ''}
+    ${pv.quote_amount ? `<div class="row"><span class="grow">Quotation</span>${money(pv.quote_amount)}</div>` : ''}${pv.won_amount ? `<div class="row"><span class="grow">Won</span>${money(pv.won_amount)}</div>` : ''}
+    ${c.escalated_at ? `<div class="card warn">Escalated: ${esc(c.escalation_note || '')} <button class="btn link" id="rs">Resolve</button></div>` : ''}
+    <h3>Contacts</h3>${(c.contacts || []).map(k => `<div class="row"><div class="grow"><b>${esc(k.name)}</b><div class="mut">${esc(k.designation || '')}</div></div><a class="btn link" href="tel:${esc(k.phone)}">${esc(k.phone)}</a></div>`).join('')}
+    ${c.notes ? `<h3>Notes</h3><p>${esc(c.notes)}</p>` : ''}
+    <h3>History</h3>${(c.activities || []).map(a => `<div class="row"><div class="grow"><b>${esc(a.kind.replace('_', ' '))}</b> ${a.outcome ? '• ' + esc(a.outcome) : ''} ${a.duration_s ? '• ' + Math.round(a.duration_s / 60) + 'm' : ''}<div class="mut">${esc(a.by || '')} • ${fDT(a.created_at)}</div>${a.note ? `<div>${esc(a.note)}</div>` : ''}</div></div>`).join('')}
+    <div class="btns"><button class="btn ghost" id="cx">Close</button></div>`;
+    s.querySelector('#cx').onclick = () => s.remove();
+    const pick = (backup) => sheet(`<h2>${backup ? 'Backup' : 'Assign'} for ${esc(c.company)}</h2><div>${EMPS.filter(e => e.active).map(e => `<button class="btn ghost" style="width:100%;margin:4px 0" data-e="${e.id}">${esc(e.full_name)}</button>`).join('')}${backup ? '<button class="btn danger" style="width:100%" data-e="">Remove backup</button>' : ''}</div>`, (el, close) => {
+      el.querySelectorAll('[data-e]').forEach(b => b.onclick = async () => { try { await rpc(backup ? 'crm_set_backup' : 'crm_assign', {p_client:id, p_emp:b.dataset.e || null}); close(); s.remove(); toast('Saved'); render(); } catch (e) { toast(e.message); } });
+    });
+    s.querySelector('#as').onclick = () => pick(false); s.querySelector('#bk').onclick = () => pick(true);
+    s.querySelector('#rs') && (s.querySelector('#rs').onclick = async () => { try { await rpc('crm_resolve_escalation', {p_client:id, p_note:'Resolved'}); s.remove(); toast('Resolved'); render(); } catch (e) { toast(e.message); } });
+  } catch (e) { s.firstChild.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+// ---------------- COLD CALLS ----------------
+const FIELDS = [['phone','Phone *'],['company','Company'],['person','Contact person'],['designation','Designation'],['area','Area / city'],['industry','Industry']];
+function guess(h){
+  const low = h.map(x => String(x).toLowerCase()), m = {}, used = new Set();
+  const pick = (f, words) => { const i = low.findIndex((c, i) => !used.has(i) && words.some(w => c.includes(w))); if (i >= 0) { m[f] = i; used.add(i); } };
+  pick('phone', ['mobile','phone','contact no','contact number','cell','whatsapp','number','ph']);
+  pick('company', ['company','organisation','organization','firm','exhibitor','business','builder','developer']);
+  pick('designation', ['designation','title','role','position']);
+  pick('person', ['contact person','contact name','person','name']);
+  pick('area', ['area','city','location','district','address','place']);
+  pick('industry', ['industry','category','sector','segment','type']);
+  return m;
+}
+const firstPhone = s => (String(s).split(/[,\/;|\n]|\s{2,}/).map(x => x.trim()).find(x => (x.match(/\d/g) || []).length >= 10) || String(s).trim());
+async function coldView(){
+  loading('Cold calls');
+  const d = await rpc('cold_owner_summary');
+  let h = `<div class="btns"><button class="btn ghost" id="back">‹ Clients</button><label class="btn gold" style="text-align:center">⬆ Upload Excel / CSV<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label></div>
+  <div class="card"><h3>Today</h3>${d.callers.map(c => `<div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="mut">${c.calls} calls • ${c.connected} connected • ${dur(c.talk_s / 60)} talk • ${c.left_today} left • ${c.last_call ? 'last ' + fTime(c.last_call) : 'no calls yet'}</div></div><span class="pill ok">🔥 ${c.interested}</span></div>`).join('') || '<div class="empty">No one is calling today yet.</div>'}</div>
+  <div class="card"><h3>Lists</h3>${d.batches.map(b => `<div class="row" data-b="${b.id}" style="display:block"><div style="display:flex;gap:8px"><b class="grow">${esc(b.name)}</b><span class="pill">${b.active ? `${b.daily_quota}/day → ${esc(b.caller || '—')}` : 'Paused'}</span></div>
+    <div class="bar"><i style="width:${Math.round(b.called * 100 / Math.max(b.total, 1))}%"></i></div>
+    <div class="mut">Called ${b.called}/${b.total} • 🔥 ${b.interested} • ${b.not_interested} not interested • ${b.unreachable} unreachable/wrong • ${b.queued} waiting${b.skipped_count ? ` • ${b.skipped_count} skipped` : ''}</div></div>`).join('') || '<div class="empty">No lists yet.</div>'}</div>`;
+  shell('Cold calls', 'Upload lists and track every call', h);
+  $('#back').onclick = () => { sub.clients = ''; render(); };
+  $('#file').onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
+  document.querySelectorAll('[data-b]').forEach(r => r.onclick = () => batchEdit(d.batches.find(b => b.id === r.dataset.b)));
+}
+function batchEdit(b){
+  sheet(`<h2>${esc(b.name)}</h2><label class="l">Caller</label><div class="chips" id="bc">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), b.assigned_to)}</div>
+  <label class="l">New numbers per day</label><input class="f" id="bq" inputmode="numeric" value="${b.daily_quota}">
+  <div class="chips" id="ba">${chips([['1','Running'],['0','Paused']], b.active ? '1' : '0')}</div>
+  <div class="btns"><button class="btn ghost" id="bsk">Skipped rows</button></div><div id="bsl"></div>
+  <div class="btns"><button class="btn ghost" id="bx">Cancel</button><button class="btn" id="bs">Save</button></div>`, (el, close) => {
+    let caller = b.assigned_to, act = b.active;
+    bindChips(el, '#bc', v => caller = v); bindChips(el, '#ba', v => act = v === '1');
+    el.querySelector('#bx').onclick = close;
+    el.querySelector('#bsk').onclick = async () => { const sk = await rpc('cold_batch_skipped', {p_batch:b.id}); el.querySelector('#bsl').innerHTML = skippedHtml(sk); };
+    el.querySelector('#bs').onclick = async () => { try { await rpc('cold_update_batch', {p_batch:b.id, p_assigned:caller !== b.assigned_to ? caller : null, p_quota:+el.querySelector('#bq').value || null, p_active:act}); close(); toast('Saved'); render(); } catch (e) { toast(e.message); } };
+  });
+}
+const skippedHtml = sk => (sk || []).slice(0, 100).map(o => `<div class="sm mut">• ${esc(o.company || '—')} ${esc(o.phone || '')} — ${esc(o.why)}</div>`).join('') + ((sk || []).length > 100 ? `<div class="sm mut">…and ${sk.length - 100} more</div>` : '') || '<div class="empty">None.</div>';
+async function importFile(f){
+  if (!window.XLSX) return toast('Excel reader still loading, try again in a moment');
+  let rows;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:''});
+  } catch (e) { return toast("Couldn't read that file"); }
+  const hi = rows.findIndex(r => r.filter(x => String(x).trim()).length >= 2);
+  if (hi < 0) return toast('The file looks empty');
+  const width = Math.max(...rows.slice(hi).map(r => r.length));
+  const headers = Array.from({length:width}, (_, i) => String(rows[hi][i] || '').trim() || 'Column ' + (i + 1));
+  const data = rows.slice(hi + 1).filter(r => r.some(x => String(x).trim())).map(r => headers.map((_, i) => String(r[i] ?? '').trim()));
+  const map = guess(headers);
+  const val = (r, k) => map[k] != null ? r[map[k]] : '';
+  sheet(`<h2>Import ${data.length} rows</h2><div id="mp"></div><label class="l">List name</label><input class="f" id="ln" value="${esc(f.name.replace(/\.[^.]+$/, ''))}">
+    <label class="l">Who calls this list?</label><div class="chips" id="lc">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), '')}</div>
+    <label class="l">New numbers per day</label><input class="f" id="lq" inputmode="numeric" value="100">
+    <p class="mut sm">Numbers already in Clients or an earlier list are skipped.</p><div class="err" id="le"></div><div class="mut" id="lp"></div>
+    <div class="btns"><button class="btn ghost" id="lx">Cancel</button><button class="btn gold" id="lg">Import</button></div>`, (el, close) => {
+    let caller = null; bindChips(el, '#lc', v => caller = v);
+    const drawMap = () => {
+      el.querySelector('#mp').innerHTML = FIELDS.map(([k, l]) => `<label class="l">${l}</label><div class="chips" data-f="${k}">${chips([['', '—'], ...headers.map((h, i) => [String(i), h.slice(0, 24)])], map[k] != null ? String(map[k]) : '')}</div>`).join('') +
+        `<label class="l">Preview</label>${data.slice(0, 3).map(r => `<div class="sm">${esc(val(r, 'company') || '—')} • ${esc(val(r, 'person'))} • 📞 ${esc(firstPhone(val(r, 'phone')) || 'missing!')} • ${esc(val(r, 'area'))}</div>`).join('')}`;
+      el.querySelectorAll('[data-f]').forEach(g => g.querySelectorAll('.chip').forEach(c => c.onclick = () => { const k = g.dataset.f; if (c.dataset.v === '') delete map[k]; else map[k] = +c.dataset.v; drawMap(); }));
+    };
+    drawMap();
+    el.querySelector('#lx').onclick = close;
+    el.querySelector('#lg').onclick = async () => {
+      const E = el.querySelector('#le'), P = el.querySelector('#lp'); E.textContent = '';
+      if (map.phone == null) return E.textContent = 'Choose which column has the phone number';
+      if (!caller) return E.textContent = 'Choose who will call this list';
+      el.querySelector('#lg').disabled = true;
+      try {
+        const used = new Set(Object.values(map));
+        const out = data.map(r => { const raw = val(r, 'phone'), ph = firstPhone(raw), extra = {}; headers.forEach((h, i) => { if (!used.has(i) && r[i]) extra[h] = r[i]; }); if (raw !== ph) extra['All numbers'] = raw;
+          return {company:val(r, 'company'), person:val(r, 'person'), designation:val(r, 'designation'), phone:ph, area:val(r, 'area'), industry:val(r, 'industry'), extra}; });
+        let batch = null, added = 0, skipped = [];
+        for (let i = 0; i < out.length; i += 400) {
+          P.textContent = `Uploading ${Math.min(i + 400, out.length)} / ${out.length}…`;
+          const r = await rpc('cold_import', {p_name:el.querySelector('#ln').value, p_assigned:caller, p_quota:+el.querySelector('#lq').value || 100, p_rows:out.slice(i, i + 400), p_batch:batch});
+          batch = r.batch_id; added += r.added; skipped = skipped.concat(r.skipped || []);
+        }
+        const st = await rpc('cold_start_batch', {p_batch:batch});
+        el.firstChild.innerHTML = `<h2>✅ ${added} numbers added</h2><p>${st.released} sent to the caller today. The rest go out each morning at 9 AM.</p>${skipped.length ? `<h3>Skipped ${skipped.length}</h3>${skippedHtml(skipped)}` : ''}<div class="btns"><button class="btn" id="ok">OK</button></div>`;
+        el.querySelector('#ok').onclick = () => { close(); render(); };
+      } catch (e) { E.textContent = e.message; el.querySelector('#lg').disabled = false; P.textContent = ''; }
+    };
+  });
+}
+
+// ---------------- TEAM ----------------
+async function teamView(){
+  if (sub.team) return empDetail(sub.team);
+  loading('Team');
+  const live = await rpc('owner_live_locations').catch(() => []);
+  shell('Team', EMPS.filter(e => e.active).length + ' active staff', `<div class="card">${EMPS.filter(e => e.active).map(e => `<div class="row" data-emp="${e.id}"><div class="grow"><b>${esc(e.full_name)}</b><div class="mut">${esc(e.codename || '')} • ${e.has_company_phone ? 'Company phone' : 'Personal phone'}${e.monthly_salary ? ' • ' + money(e.monthly_salary) : ' • <span class="warn">no salary set</span>'}</div></div><span>›</span></div>`).join('')}</div>
+  <div class="card"><h3>Routes</h3><p class="mut">See where someone went on a day.</p><button class="btn" id="rt">Open routes map</button></div>`);
+  document.querySelectorAll('[data-emp]').forEach(r => r.onclick = () => { sub.team = r.dataset.emp; render(); });
+  $('#rt').onclick = () => { tab = 'more'; sub.more = 'routes'; render(); };
+}
+async function empDetail(id){
+  loading('Team');
+  const e = EMPS.find(x => x.id === id) || {};
+  const since = new Date(Date.now() - 14 * 864e5).toLocaleDateString('en-CA', {timeZone:TZ});
+  const [att, dev] = await Promise.all([sel(`attendance?select=work_date,check_in,check_out,worked_hours,is_late,overduty_hours,check_in_photo&employee_id=eq.${id}&work_date=gte.${since}&order=work_date.desc`), sel(`device_status?select=*&employee_id=eq.${id}`)]);
+  const dv = dev[0];
+  shell(e.full_name || 'Staff', e.codename || '', `<button class="btn ghost" id="bk">‹ Team</button>
+  <div class="card"><h3>Phone</h3><div class="row"><span class="grow">Company phone</span><b>${e.has_company_phone ? 'Yes' : 'No'}</b></div>
+  <div class="row"><span class="grow">Login locked to</span><b>${esc(e.bound_device_model || 'No phone yet')}</b>${e.bound_device_model ? '<button class="btn link bad" id="rp">Reset</button>' : ''}</div>
+  <div class="row"><span class="grow">Home location</span><b>${e.home_set_at ? 'Saved' : 'Not saved'}</b>${e.home_set_at ? '<button class="btn link bad" id="rh">Reset</button>' : ''}</div>
+  ${dv ? `<div class="mut">App ${esc(dv.app_version || '—')} • reported ${fDT(dv.updated_at)} • location ${dv.location_always ? '✅' : '❌'} • notifications ${dv.notifications ? '✅' : '❌'}</div>` : '<div class="mut">Phone has not reported yet.</div>'}
+  <button class="btn ghost" id="pw">Reset password</button></div>
+  <div class="card"><h3>Last 14 days</h3>${att.map(a => `<div class="row"><div class="grow"><b>${fD(a.work_date)}</b><div class="mut">${fTime(a.check_in)} → ${a.check_out ? fTime(a.check_out) : 'no checkout'} • ${hrs(a.worked_hours)}${a.overduty_hours > 0.05 ? ' • OT ' + hrs(a.overduty_hours) : ''}</div>${a.check_in_photo ? photoLinks([a.check_in_photo], 'photo') : ''}</div>${a.is_late ? '<span class="pill warn">Late</span>' : ''}</div>`).join('') || '<div class="empty">No attendance.</div>'}</div>`);
+  $('#bk').onclick = () => { sub.team = null; render(); };
+  $('#rp') && ($('#rp').onclick = async () => { try { await rpc('owner_reset_device', {p_emp:id}); EMPS = []; toast('Phone lock reset'); render(); } catch (x) { toast(x.message); } });
+  $('#rh') && ($('#rh').onclick = async () => { try { await rpc('owner_reset_home', {p_emp:id}); EMPS = []; toast('Home reset'); render(); } catch (x) { toast(x.message); } });
+  $('#pw').onclick = () => sheet(`<h2>Reset password for ${esc(e.full_name)}</h2><p class="mut">Type a temporary password (8+ characters) and tell them. They set their own at next login.</p><input class="f" id="np" type="text" autocomplete="off"><div class="err" id="ne"></div><div class="btns"><button class="btn ghost" id="nc">Cancel</button><button class="btn" id="ns">Reset</button></div>`, (el, close) => {
+    el.querySelector('#nc').onclick = close;
+    el.querySelector('#ns').onclick = async () => { try { await rpc('owner_reset_password', {p_emp:id, p_password:el.querySelector('#np').value}); close(); toast('Password reset'); } catch (x) { el.querySelector('#ne').textContent = x.message; } };
+  });
+}
+
+// ---------------- MORE: tasks, routes ----------------
+async function moreView(){
+  const s = sub.more || 'tasks';
+  loading('More');
+  const head = `<div class="chips" id="ms">${chips([['tasks','Tasks'],['routes','Routes map'],['account','Account']], s)}</div>`;
+  if (s === 'tasks') await tasksView(head);
+  else if (s === 'routes') await routesView(head);
+  else { shell('More', '', head + `<div class="card"><h3>Account</h3><p class="mut">Logged in as ${esc(store.get('user') || '')}</p><button class="btn danger" id="lo">Log out</button></div>`); $('#lo').onclick = () => { logout(); render(); }; }
+  bindChips(document, '#ms', v => { sub.more = v; render(); });
+}
+let tf = 'open';
+async function tasksView(head){
+  const tasks = await sel('tasks?select=*&order=deadline.asc.nullslast&limit=500');
+  const now = Date.now();
+  const flt = {open:t => !['done','closed'].includes(t.status), overdue:t => !['done','closed'].includes(t.status) && t.deadline && new Date(t.extended_deadline || t.deadline) < now, review:t => t.status === 'done', closed:t => t.status === 'closed'}[tf];
+  const list = tasks.filter(flt);
+  shell('Tasks', list.length + ' shown', head + `<button class="btn gold" id="nt" style="width:100%">+ New task</button>
+  <div class="chips" id="tf">${chips([['open','Open'],['overdue','Overdue'],['review','Done – to review'],['closed','Closed']], tf)}</div>
+  <div class="card">${list.map(t => { const dl = t.extended_deadline || t.deadline, late = dl && new Date(dl) < now && !['done','closed'].includes(t.status);
+    return `<div class="row"><div class="grow"><b>${esc(t.title)}</b><div class="mut">${esc(ename(t.assigned_to))} • ${dl ? 'due ' + fDT(dl) : 'no deadline'}${t.intensity === 'high' ? ' • Important' : ''}</div>${t.description ? `<div class="sm">${esc(t.description)}</div>` : ''}</div>
+    ${late ? '<span class="pill bad">Late</span>' : ''}${t.status === 'done' ? `<button class="btn link" data-ta="close" data-t="${t.id}">Close</button><button class="btn link bad" data-ta="reopen" data-t="${t.id}">Send back</button>` : ''}${t.status === 'closed' ? `<button class="btn link" data-ta="reopen" data-t="${t.id}">Reopen</button>` : ''}</div>`; }).join('') || '<div class="empty">No tasks here.</div>'}</div>`);
+  bindChips(document, '#tf', v => { tf = v; render(); });
+  document.querySelectorAll('[data-ta]').forEach(b => b.onclick = () => {
+    const act = b.dataset.ta;
+    if (act === 'close') return rpc('owner_task_action', {p_task:b.dataset.t, p_action:'close', p_note:'', p_reason:''}).then(() => { toast('Closed'); render(); }, e => toast(e.message));
+    sheet(`<h2>Send back</h2><textarea class="f" id="sr" placeholder="What needs fixing?"></textarea><div class="btns"><button class="btn ghost" id="sc">Cancel</button><button class="btn" id="ss">Send back</button></div>`, (el, close) => {
+      el.querySelector('#sc').onclick = close;
+      el.querySelector('#ss').onclick = () => rpc('owner_task_action', {p_task:b.dataset.t, p_action:'reopen', p_note:el.querySelector('#sr').value, p_reason:el.querySelector('#sr').value}).then(() => { close(); toast('Sent back'); render(); }, e => toast(e.message));
+    });
+  });
+  $('#nt').onclick = () => {
+    const d = new Date(Date.now() + 864e5); d.setHours(18, 0, 0, 0);
+    const local = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    sheet(`<h2>New task</h2><label class="l">To</label><div class="chips" id="te">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), '')}</div>
+      <input class="f" id="tt" placeholder="Task title"><textarea class="f" id="td" placeholder="Details (optional)"></textarea>
+      <div class="chips" id="ti">${chips([['normal','Normal'],['high','Important']], 'normal')}</div>
+      <label class="l">Deadline</label><input class="f" id="tl" type="datetime-local" value="${local}">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="tp"> Photo proof required</label>
+      <div class="err" id="tx"></div><div class="btns"><button class="btn ghost" id="tc">Cancel</button><button class="btn" id="ts">Assign</button></div>`, (el, close) => {
+      let emp = null, inten = 'normal'; bindChips(el, '#te', v => emp = v); bindChips(el, '#ti', v => inten = v);
+      el.querySelector('#tc').onclick = close;
+      el.querySelector('#ts').onclick = async () => { try { if (!emp) throw new Error('Choose who'); if (!el.querySelector('#tt').value.trim()) throw new Error('Enter a title');
+        const me = await sel('employees?select=id&auth_user_id=eq.' + S.uid);
+        await ins('tasks', {title:el.querySelector('#tt').value.trim(), description:el.querySelector('#td').value.trim(), assigned_to:emp, assigned_by:me[0]?.id, intensity:inten, deadline:new Date(el.querySelector('#tl').value).toISOString(), photo_required:el.querySelector('#tp').checked});
+        close(); toast('Task assigned'); render(); } catch (e) { el.querySelector('#tx').textContent = e.message; } };
+    });
+  };
+}
+let route = {emp:null, date:null};
+async function routesView(head){
+  route.date = route.date || today();
+  let h = head + `<div class="chips" id="re">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), route.emp)}</div><input class="f" type="date" id="rd" value="${route.date}">`;
+  let d = null;
+  if (route.emp) d = await rpc('route_day', {p_emp:route.emp, p_date:route.date});
+  if (!route.emp) h += '<div class="card empty">Choose a person.</div>';
+  else {
+    const pts = d.points || [];
+    const stops = [];
+    for (let i = 0; i < pts.length;) { let j = i + 1; while (j < pts.length && distM(pts[i], pts[j]) <= 100) j++; if (pts[j - 1][2] - pts[i][2] >= 480) { const seg = pts.slice(i, j), la = seg.reduce((a, p) => a + p[0], 0) / seg.length, ln = seg.reduce((a, p) => a + p[1], 0) / seg.length; const lab = d.office?.lat && distM([la, ln], [d.office.lat, d.office.lng]) <= 150 ? '🏢 Office' : d.home && distM([la, ln], [d.home.lat, d.home.lng]) <= 250 ? '🏠 Home' : '📍 Stop'; stops.push({la, ln, from:pts[i][2], to:pts[j - 1][2], lab}); i = j; } else i++; }
+    const gaps = []; for (let k = 1; k < pts.length; k++) if (pts[k][2] - pts[k - 1][2] >= 1200) gaps.push([pts[k - 1][2], pts[k][2]]);
+    const ct = e => fTime(new Date(e * 1000).toISOString());
+    h += `<div class="card"><h3>${esc(d.name)}<span class="r pill">${num(d.km)} km</span></h3>${pts.length ? '<div id="map"></div>' : '<div class="empty">No location recorded this day.</div>'}</div>
+    <div class="card"><h3>Timeline</h3>${(d.attendance || []).map(a => `<div class="row"><span class="grow">Checked in / out</span>${fTime(a.check_in)} → ${a.check_out ? fTime(a.check_out) : 'not out'}</div>`).join('')}
+    ${stops.map(s => `<div class="row"><a class="grow" href="https://maps.google.com/?q=${s.la},${s.ln}">${s.lab}</a><span class="mut">${ct(s.from)} – ${ct(s.to)} (${dur((s.to - s.from) / 60)})</span></div>`).join('')}
+    ${gaps.map(g => `<div class="warn sm">⚠️ No location ${ct(g[0])} – ${ct(g[1])}</div>`).join('')}
+    ${(d.trips || []).map(t => `<div class="row"><span class="grow">🛵 ${esc(t.purpose)}</span>${fTime(t.started_at)} • ${t.km ?? 'running'} km</div>`).join('')}</div>`;
+    route.stops = stops;
+  }
+  shell('Routes', route.date, h);
+  bindChips(document, '#re', v => { route.emp = v; render(); });
+  $('#rd').onchange = e => { route.date = e.target.value; render(); };
+  if (d && d.points.length && window.L) {
+    const m = L.map('map'); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(m);
+    const ll = d.points.map(p => [p[0], p[1]]); const line = L.polyline(ll, {color:'#ff914d', weight:5}).addTo(m);
+    const dot = (p, t, c) => L.circleMarker(p, {radius:7, color:c, fillOpacity:1}).bindPopup(t).addTo(m);
+    dot(ll[0], 'Start', '#1e8e5a'); dot(ll[ll.length - 1], 'Last', '#c8372d');
+    route.stops.forEach(s => dot([s.la, s.ln], s.lab, '#151515'));
+    m.fitBounds(line.getBounds(), {padding:[20, 20]});
+  }
+}
+function distM(a, b){ const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLn = r(b[1] - a[1]); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+
+addEventListener('hashchange', () => { const t = location.hash.slice(1).split('-')[0]; if (TABS.some(x => x[0] === t) && t !== tab) { tab = t; render(); } });
+render();
+}
+</script>
+</body>
+</html>
