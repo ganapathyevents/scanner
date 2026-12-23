@@ -382,19 +382,71 @@ async function coldView(){
   const d = await rpc('cold_owner_summary');
   let h = `<div class="btns"><button class="btn ghost" id="back">‹ Clients</button><label class="btn gold" style="text-align:center">⬆ Upload Excel / CSV<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label></div>
   <div class="card"><h3>Today</h3>${d.callers.map(c => `<div class="row"><div class="grow"><b>${esc(c.name)}</b><div class="mut">${c.calls} calls • ${c.connected} connected • ${dur(c.talk_s / 60)} talk • ${c.left_today} left • ${c.last_call ? 'last ' + fTime(c.last_call) : 'no calls yet'}</div></div><span class="pill ok">🔥 ${c.interested}</span></div>`).join('') || '<div class="empty">No one is calling today yet.</div>'}</div>
-  <div class="btns"><button class="btn" id="mycb">📅 My call-backs</button></div>
+  <div class="btns"><button class="btn" id="mycb">📅 My call-backs</button><button class="btn ghost" id="hr">⏱ Hour by hour</button></div>
+  <div class="btns"><button class="btn ghost" id="nv">📵 Never answered</button><button class="btn ghost" id="ts">💬 Templates & script</button></div>
   <div class="card"><h3>Lists</h3><p class="mut sm">Tap a list to call its numbers yourself or change its settings.</p>${d.batches.map(b => `<div class="row" data-b="${b.id}" style="display:block"><div style="display:flex;gap:8px"><b class="grow">${esc(b.name)}</b><span class="pill">${b.active ? `${b.daily_quota}/day → ${esc(b.caller || '—')}` : 'Paused'}</span></div>
     <div class="bar"><i style="width:${Math.round(b.called * 100 / Math.max(b.total, 1))}%"></i></div>
     <div class="mut">Called ${b.called}/${b.total} • 🔥 ${b.interested} • ${b.not_interested} not interested • ${b.unreachable} unreachable/wrong • ${b.queued} waiting${b.skipped_count ? ` • ${b.skipped_count} skipped` : ''}</div></div>`).join('') || '<div class="empty">No lists yet.</div>'}</div>`;
   shell('Cold calls', 'Upload lists and track every call', h);
   $('#back').onclick = () => { sub.clients = ''; render(); };
   $('#file').onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
+  $('#hr').onclick = hourlySheet; $('#nv').onclick = neverSheet; $('#ts').onclick = scriptSheet;
   $('#mycb').onclick = () => { sub.clients = 'coldcall'; coldPick = {batch:null, name:'My call-backs', mine:true, q:''}; render(); };
   document.querySelectorAll('[data-b]').forEach(r => r.onclick = () => { const b = d.batches.find(x => x.id === r.dataset.b);
     sheet(`<h2>${esc(b.name)}</h2><div class="btns"><button class="btn gold" id="cn">📞 Call numbers myself</button></div><div class="btns"><button class="btn ghost" id="st">Settings (caller, per day, pause)</button></div>`, (el, close) => {
       el.querySelector('#cn').onclick = () => { close(); sub.clients = 'coldcall'; coldPick = {batch:b.id, name:b.name, mine:false, q:''}; render(); };
       el.querySelector('#st').onclick = () => { close(); batchEdit(b); };
     }); });
+}
+async function hourlySheet(){
+  const s = sheet('<div class="loading">Loading…</div>');
+  try {
+    const d = await rpc('cold_owner_hourly', {p_date:null});
+    const H = [9,10,11,12,13,14,15,16,17,18,19];
+    const mx = Math.max(1, ...d.flatMap(c => Object.values(c.hours || {})));
+    const hl = h => (h > 12 ? h - 12 : h) + (h >= 12 ? 'p' : 'a');
+    s.firstChild.innerHTML = `<h2>Calls by hour — today</h2>` + (d.map(c => `<div class="card"><div style="display:flex;gap:8px"><b class="grow">${esc(c.name)}</b>${c.on_break ? '<span class="pill warn">☕ On break</span>' : ''}<span class="pill">Break ${c.break_min} min</span></div>
+      <div style="display:flex;align-items:flex-end;gap:3px;height:80px;margin-top:8px">${H.map(h => { const n = (c.hours || {})[h] || 0; return `<div style="flex:1;text-align:center;font-size:10px"><div>${n || ''}</div><div style="background:${n ? '#c9a227' : '#e5e5e5'};height:${Math.max(3, n * 60 / mx)}px;border-radius:3px"></div><div class="mut">${hl(h)}</div></div>`; }).join('')}</div>
+      ${(c.breaks || []).map(b => `<div class="sm mut">${b.kind === 'tea' ? '☕ Tea' : b.kind === 'lunch' ? '🍱 Lunch' : '🚶 Other'} ${fTime(b.from)} – ${b.to ? fTime(b.to) : 'now'}</div>`).join('')}</div>`).join('') || '<div class="empty">No callers.</div>') + `<div class="btns"><button class="btn ghost" id="cl">Close</button></div>`;
+    s.querySelector('#cl').onclick = () => s.remove();
+  } catch (e) { s.firstChild.innerHTML = err(e); }
+}
+const waLink = (ph, t) => { let d = String(ph || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; d = d.replace(/^0+/, ''); return 'https://wa.me/' + d + (t ? '?text=' + encodeURIComponent(t) : ''); };
+async function neverSheet(){
+  const s = sheet('<div class="loading">Loading…</div>');
+  const draw = async () => {
+    try {
+      const [d, st] = await Promise.all([rpc('cold_unreachable', {p_batch:null}), rpc('cold_settings')]);
+      const t = ((st && st.wa_templates) || []).find(x => /miss/i.test(x.title)) || ((st && st.wa_templates) || [])[0];
+      s.firstChild.innerHTML = `<h2>Never answered (${d.length})</h2><p class="mut sm">No answer after 3 tries. Send a WhatsApp, or put the number back in the list for one more round.</p>` +
+        (d.map(l => `<div class="row" style="display:block"><b>${esc(l.company || l.person || l.phone)}</b><div class="mut sm">${esc(l.person || '')} • ${esc(l.phone)} • ${esc(l.batch)} • ${l.attempts} tries</div>
+          <div class="btns"><a class="btn sm" target="_blank" href="${waLink(l.phone, t ? t.text.replace(/\{name\}/g, l.person || 'Sir/Madam').replace(/\{company\}/g, l.company || '').replace(/\{me\}/g, st.me || '') : '')}">💬 WhatsApp</a><a class="btn ghost sm" href="tel:${esc(String(l.phone).replace(/[^\d+]/g, ''))}">📞 Call</a><button class="btn ghost sm" data-ro="${l.id}">↺ Try again</button></div></div>`).join('') || '<div class="empty">None 🎉</div>') +
+        `<div class="btns"><button class="btn ghost" id="cl">Close</button></div>`;
+      s.querySelector('#cl').onclick = () => s.remove();
+      s.querySelectorAll('[data-ro]').forEach(b => b.onclick = async () => { try { await rpc('cold_reopen', {p_id:b.dataset.ro}); toast('Back in the list'); draw(); } catch (e) { toast(e.message); } });
+    } catch (e) { s.firstChild.innerHTML = err(e); }
+  };
+  draw();
+}
+async function scriptSheet(){
+  const s = sheet('<div class="loading">Loading…</div>');
+  try {
+    const st = await rpc('cold_settings');
+    let T = (st.wa_templates || []).map(x => ({...x}));
+    const draw = () => {
+      s.firstChild.innerHTML = `<h2>Templates & script</h2><p class="mut sm">Use {name} for the contact, {company}, and {me} for the caller's name.</p>
+        <label class="l">Call script (shown on the caller's screen)</label><textarea class="f" id="sc" rows="8">${esc(st.call_script || '')}</textarea>
+        <h3>WhatsApp templates</h3>${T.map((t, i) => `<div class="card"><input class="f" data-tt="${i}" value="${esc(t.title)}" placeholder="Title"><textarea class="f" data-tx="${i}" rows="4">${esc(t.text)}</textarea><button class="btn link sm" data-rm="${i}">Remove</button></div>`).join('')}
+        <div class="btns"><button class="btn ghost" id="add">+ Add template</button></div>
+        <div class="btns"><button class="btn ghost" id="cl">Cancel</button><button class="btn gold" id="sv">Save</button></div>`;
+      const grab = () => { T = T.map((t, i) => ({title:s.querySelector(`[data-tt="${i}"]`).value.trim(), text:s.querySelector(`[data-tx="${i}"]`).value.trim()})); st.call_script = s.querySelector('#sc').value; };
+      s.querySelector('#cl').onclick = () => s.remove();
+      s.querySelector('#add').onclick = () => { grab(); T.push({title:'', text:''}); draw(); };
+      s.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { grab(); T.splice(+b.dataset.rm, 1); draw(); });
+      s.querySelector('#sv').onclick = async () => { grab(); try { await rpc('cold_save_settings', {p_templates:T.filter(t => t.title && t.text), p_script:st.call_script}); toast('Saved'); s.remove(); } catch (e) { toast(e.message); } };
+    };
+    draw();
+  } catch (e) { s.firstChild.innerHTML = err(e); }
 }
 function batchEdit(b){
   sheet(`<h2>${esc(b.name)}</h2><label class="l">Caller</label><div class="chips" id="bc">${chips(EMPS.filter(e => e.active).map(e => [e.id, e.full_name]), b.assigned_to)}</div>
@@ -486,7 +538,7 @@ function coldResult(l){
   const d = new Date(Date.now() + 864e5); d.setHours(11, 0, 0, 0);
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   sheet(`<h2>${esc(l.company || l.phone)}</h2><p class="mut">How did the call go?</p>
-    <div class="chips" id="o1">${chips(OUT_OK, '')}</div><div class="chips" id="o2">${chips(OUT_MISS, '')}</div>
+    <div class="chips" id="o1" style="flex-wrap:wrap">${chips(OUT_OK, '')}</div><div class="chips" id="o2" style="flex-wrap:wrap">${chips(OUT_MISS, '')}</div>
     <div id="more" hidden><div id="sv" hidden><label class="l">Service</label><div class="chips" id="svc">${chips([['stall','Stall'],['event','Event'],['btl','BTL'],['advertising','Advertising'],['branding','Branding'],['other','Other']], 'other')}</div></div>
     <div id="when" hidden><label class="l">Follow-up date & time</label><input class="f" id="cb" type="datetime-local" value="${local}"></div>
     <textarea class="f" id="nt" placeholder="What did they say?"></textarea></div>
